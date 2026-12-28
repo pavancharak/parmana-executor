@@ -15,7 +15,7 @@ const manifest = {
 describe("buildVendorRouter", () => {
   it("serves the manifest capabilities and the vendor capability together", () => {
     const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN").connector;
-    expect(router.capabilities).toEqual(["httpbin:get", "payments:refund", "zerodha:place-order", "hubspot:deal-fetch", "hubspot:deal-update", "paytm:refund"]);
+    expect(router.capabilities).toEqual(["httpbin:get", "payments:refund", "zerodha:place-order", "hubspot:deal-fetch", "hubspot:deal-update", "paytm:refund", "slack:post-message"]);
   });
 
   it("names each capability's own credential variable", () => {
@@ -25,6 +25,7 @@ describe("buildVendorRouter", () => {
     expect(vendors.credentialVariableFor("zerodha:place-order")).toBeNull();
     expect(vendors.credentialVariableFor("hubspot:deal-update")).toBe("HUBSPOT_PRIVATE_APP_TOKEN");
     expect(vendors.credentialVariableFor("paytm:refund")).toBe("PAYTM_MERCHANT_CREDENTIAL");
+    expect(vendors.credentialVariableFor("slack:post-message")).toBe("SLACK_BOT_TOKEN");
   });
 
 

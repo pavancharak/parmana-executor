@@ -3,6 +3,7 @@ import { createRazorpayConnector, PAYMENTS_REFUND_CAPABILITY } from "./razorpay/
 import { createZerodhaPaperConnector, ZERODHA_PLACE_ORDER_CAPABILITY } from "./zerodha/zerodha-connector.js";
 import { createHubSpotConnector, HUBSPOT_DEAL_FETCH_CAPABILITY, HUBSPOT_DEAL_UPDATE_CAPABILITY } from "./hubspot/hubspot-connector.js";
 import { createPaytmConnector, PAYTM_REFUND_CAPABILITY } from "./paytm/paytm-connector.js";
+import { createSlackConnector, SLACK_POST_MESSAGE_CAPABILITY } from "./slack/slack-connector.js";
 
 /** The environment variable that holds the Razorpay credential. */
 export const RAZORPAY_CREDENTIAL_VARIABLE = "RAZORPAY_AUTHORIZATION";
@@ -10,6 +11,8 @@ export const RAZORPAY_CREDENTIAL_VARIABLE = "RAZORPAY_AUTHORIZATION";
 export const HUBSPOT_CREDENTIAL_VARIABLE = "HUBSPOT_PRIVATE_APP_TOKEN";
 /** The environment variable that holds the Paytm merchant credential, "<merchant id>:<merchant key>". */
 export const PAYTM_CREDENTIAL_VARIABLE = "PAYTM_MERCHANT_CREDENTIAL";
+/** The environment variable that holds the Slack bot token. */
+export const SLACK_CREDENTIAL_VARIABLE = "SLACK_BOT_TOKEN";
 
 export interface VendorRouter {
   /** The connector the service runs: a vendor module for its capabilities, the manifest connector for the rest. */
@@ -56,6 +59,8 @@ export function buildVendorRouter(
     ...hubspotEntries(options),
     // Staging by default. Production is refused by the connector unless it is explicitly allowed.
     [PAYTM_REFUND_CAPABILITY, { connector: createPaytmConnector(options.fetch ? { fetch: options.fetch } : {}), credentialVariable: PAYTM_CREDENTIAL_VARIABLE }],
+    // Duplicate protection looks for the transaction id in the channel before posting.
+    [SLACK_POST_MESSAGE_CAPABILITY, { connector: createSlackConnector(options.fetch ? { fetch: options.fetch } : {}), credentialVariable: SLACK_CREDENTIAL_VARIABLE }],
   ]);
 
   for (const capability of modules.keys()) {
