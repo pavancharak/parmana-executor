@@ -1,15 +1,27 @@
 import type { GenericConnector } from "../connector.js";
 import { createRazorpayConnector, PAYMENTS_REFUND_CAPABILITY } from "./razorpay/razorpay-connector.js";
 import { createZerodhaPaperConnector, ZERODHA_PLACE_ORDER_CAPABILITY } from "./zerodha/zerodha-connector.js";
+import { createHubSpotConnector, HUBSPOT_DEAL_FETCH_CAPABILITY, HUBSPOT_DEAL_UPDATE_CAPABILITY } from "./hubspot/hubspot-connector.js";
 
 /** The environment variable that holds the Razorpay credential. */
 export const RAZORPAY_CREDENTIAL_VARIABLE = "RAZORPAY_AUTHORIZATION";
+/** The environment variable that holds the HubSpot Private App token. */
+export const HUBSPOT_CREDENTIAL_VARIABLE = "HUBSPOT_PRIVATE_APP_TOKEN";
 
 export interface VendorRouter {
   /** The connector the service runs: a vendor module for its capabilities, the manifest connector for the rest. */
   readonly connector: GenericConnector;
   /** The environment variable that holds the credential for a capability's vendor, or null when the vendor needs none. */
   credentialVariableFor(capability: string): string | null;
+}
+
+/** HubSpot serves two capabilities from one connector, so both entries share it. */
+function hubspotEntries(options: { readonly fetch?: typeof fetch }): Array<[string, { connector: GenericConnector; credentialVariable: string | null }]> {
+  const connector = createHubSpotConnector(options.fetch ? { fetch: options.fetch } : {});
+  return [HUBSPOT_DEAL_FETCH_CAPABILITY, HUBSPOT_DEAL_UPDATE_CAPABILITY].map((capability) => [
+    capability,
+    { connector, credentialVariable: HUBSPOT_CREDENTIAL_VARIABLE },
+  ]);
 }
 
 /**
@@ -38,6 +50,7 @@ export function buildVendorRouter(
       ZERODHA_PLACE_ORDER_CAPABILITY,
       { connector: createZerodhaPaperConnector(), credentialVariable: null },
     ],
+    ...hubspotEntries(options),
   ]);
 
   for (const capability of modules.keys()) {
