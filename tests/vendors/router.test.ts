@@ -15,13 +15,14 @@ const manifest = {
 describe("buildVendorRouter", () => {
   it("serves the manifest capabilities and the vendor capability together", () => {
     const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN").connector;
-    expect(router.capabilities).toEqual(["httpbin:get", "payments:refund"]);
+    expect(router.capabilities).toEqual(["httpbin:get", "payments:refund", "zerodha:place-order"]);
   });
 
   it("names each capability's own credential variable", () => {
     const vendors = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN");
     expect(vendors.credentialVariableFor("httpbin:get")).toBe("HTTPBIN_TOKEN");
     expect(vendors.credentialVariableFor("payments:refund")).toBe("RAZORPAY_AUTHORIZATION");
+    expect(vendors.credentialVariableFor("zerodha:place-order")).toBeNull();
   });
 
 

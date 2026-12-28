@@ -1,5 +1,6 @@
 import type { GenericConnector } from "../connector.js";
 import { createRazorpayConnector, PAYMENTS_REFUND_CAPABILITY } from "./razorpay/razorpay-connector.js";
+import { createZerodhaPaperConnector, ZERODHA_PLACE_ORDER_CAPABILITY } from "./zerodha/zerodha-connector.js";
 
 /** The environment variable that holds the Razorpay credential. */
 export const RAZORPAY_CREDENTIAL_VARIABLE = "RAZORPAY_AUTHORIZATION";
@@ -7,8 +8,8 @@ export const RAZORPAY_CREDENTIAL_VARIABLE = "RAZORPAY_AUTHORIZATION";
 export interface VendorRouter {
   /** The connector the service runs: a vendor module for its capabilities, the manifest connector for the rest. */
   readonly connector: GenericConnector;
-  /** The environment variable that holds the credential for a capability's vendor. */
-  credentialVariableFor(capability: string): string;
+  /** The environment variable that holds the credential for a capability's vendor, or null when the vendor needs none. */
+  credentialVariableFor(capability: string): string | null;
 }
 
 /**
@@ -24,13 +25,18 @@ export function buildVendorRouter(
   manifestCredentialVariable: string,
   options: { readonly fetch?: typeof fetch } = {},
 ): VendorRouter {
-  const modules = new Map<string, { connector: GenericConnector; credentialVariable: string }>([
+  const modules = new Map<string, { connector: GenericConnector; credentialVariable: string | null }>([
     [
       PAYMENTS_REFUND_CAPABILITY,
       {
         connector: createRazorpayConnector({ allowLiveKeys: false, ...(options.fetch ? { fetch: options.fetch } : {}) }),
         credentialVariable: RAZORPAY_CREDENTIAL_VARIABLE,
       },
+    ],
+    [
+      // Paper mode: makes no network call and needs no credential.
+      ZERODHA_PLACE_ORDER_CAPABILITY,
+      { connector: createZerodhaPaperConnector(), credentialVariable: null },
     ],
   ]);
 
@@ -40,7 +46,7 @@ export function buildVendorRouter(
     }
   }
 
-  const variables = new Map<string, string>();
+  const variables = new Map<string, string | null>();
   for (const capability of manifestConnector.capabilities) variables.set(capability, manifestCredentialVariable);
   for (const [capability, module] of modules) variables.set(capability, module.credentialVariable);
 
@@ -55,8 +61,9 @@ export function buildVendorRouter(
 
   return {
     connector,
-    credentialVariableFor(capability: string): string {
-      return variables.get(capability) ?? manifestCredentialVariable;
+    credentialVariableFor(capability: string): string | null {
+      // A vendor that needs no credential maps to null. A missing key falls back to the manifest's.
+      return variables.has(capability) ? (variables.get(capability) ?? null) : manifestCredentialVariable;
     },
   };
 }

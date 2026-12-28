@@ -47,6 +47,7 @@ export function buildService(env: NodeJS.ProcessEnv) {
       credentialId: config.credentialVariable,
       resolveCredentialFor: (capability) => {
         const variable = router.credentialVariableFor(capability);
+        if (variable === null) return { credentialId: "", value: "" };
         return { credentialId: variable, value: readCredential(variable) };
       },
       timeoutMs: config.timeoutMs,

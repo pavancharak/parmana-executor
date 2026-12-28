@@ -81,7 +81,7 @@ function serviceFor(credentialValue: string) {
     resolveCredential: () => credentialValue,
     credentialId: "RAZORPAY_AUTHORIZATION",
     resolveCredentialFor: (capability) => ({
-      credentialId: router.credentialVariableFor(capability),
+      credentialId: router.credentialVariableFor(capability) ?? "",
       value: credentialValue,
     }),
     nonceStore: new MemoryNonceStore(),
