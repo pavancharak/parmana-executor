@@ -9,9 +9,12 @@ import { createRazorpayConnector, PAYMENTS_REFUND_CAPABILITY } from "./razorpay/
  * Live keys are refused: the Razorpay module is built with allowLiveKeys false.
  * Enabling live use is a separate decision, per vendor, in the design record.
  */
-export function withVendorModules(manifestConnector: GenericConnector): GenericConnector {
+export function withVendorModules(
+  manifestConnector: GenericConnector,
+  options: { readonly fetch?: typeof fetch } = {},
+): GenericConnector {
   const modules = new Map<string, GenericConnector>([
-    [PAYMENTS_REFUND_CAPABILITY, createRazorpayConnector({ allowLiveKeys: false })],
+    [PAYMENTS_REFUND_CAPABILITY, createRazorpayConnector({ allowLiveKeys: false, ...(options.fetch ? { fetch: options.fetch } : {}) })],
   ]);
 
   for (const capability of modules.keys()) {

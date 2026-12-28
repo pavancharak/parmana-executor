@@ -8,7 +8,8 @@ Core decides and signs, the executor acts. See [docs/DECISION-SINGLE-EXECUTOR.md
 
 - Accepted design. Renaming from `parmana-connect` is still to do.
 - Razorpay refunds are in `src/vendors/razorpay/`, moved from `parmana-connectors`. Their duplicate protection and checks are tested.
-- Not yet run end to end with a signed release from Parmana Core.
+- End to end, tested with parmana-core's signer and a fake Razorpay: an approved refund runs once, a repeat does not refund again, a changed amount and a live key create nothing.
+- Not yet tested against Razorpay's test mode or a deployed parmana-core.
 - Live use is off. Live keys are refused unless approved for that vendor.
 
 ## Running
