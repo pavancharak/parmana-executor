@@ -70,4 +70,14 @@ describe("loadSignalConfig", () => {
       loadSignalConfig({ ...complete, RAZORPAY_CORE_READ_KEY: "no-colon" }),
     ).toThrow();
   });
+  it("accepts PEM keys pasted with escaped newlines, as one line", () => {
+    const oneLine = (text: string) => text.replace(/\n/g, "\\n");
+    const config = loadSignalConfig({
+      ...complete,
+      PARMANA_SIGNAL_PARMANA_PUBLIC_KEY_PEM: oneLine(pem("publicKey")),
+      PARMANA_SIGNAL_SIGNING_KEY_PEM: oneLine(pem("privateKey")),
+    });
+    expect(config?.parmanaPublicKeyPem).toBe(pem("publicKey"));
+    expect(config?.signingKeyPem).toBe(pem("privateKey"));
+  });
 });

@@ -41,10 +41,18 @@ export function loadSignalConfig(
   return {
     ...(sourceName !== undefined && sourceName !== "" && { source: sourceName }),
     audience: url.href,
-    parmanaPublicKeyPem: required("PARMANA_SIGNAL_PARMANA_PUBLIC_KEY_PEM"),
+    parmanaPublicKeyPem: pemValue(required("PARMANA_SIGNAL_PARMANA_PUBLIC_KEY_PEM")),
     parmanaKeyId: env.PARMANA_SIGNAL_PARMANA_KEY_ID?.trim() || "default",
-    signingKeyPem: required("PARMANA_SIGNAL_SIGNING_KEY_PEM"),
+    signingKeyPem: pemValue(required("PARMANA_SIGNAL_SIGNING_KEY_PEM")),
     signingKeyId: env.PARMANA_SIGNAL_SIGNING_KEY_ID?.trim() || "signal-1",
     credential,
   };
+}
+
+/**
+ * A PEM key pasted into a single-line variable carries literal backslash-n pairs instead of line breaks.
+ * Turn them into line breaks, as the main public key already does, so either form works.
+ */
+function pemValue(value: string): string {
+  return value.replace(/\\n/g, "\n");
 }
