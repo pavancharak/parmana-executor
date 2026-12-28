@@ -1,6 +1,6 @@
 # Proposal: register the executor as the Razorpay signal source in core
 
-- **Status:** Proposed. Changing parmana-core needs the owner's approval.
+- **Status:** Approved by the owner. Not yet submitted in core. Submitting it needs a maker-checker approval by a second person, who is not the owner and holds their own step-up key.
 - **Scope:** configuration only. No change to core's code is proposed here.
 
 ## What core needs
@@ -30,7 +30,7 @@ Core sends each query signed with its own key, version 1. The executor checks it
 - The executor's answer format is checked against core's verification logic by reading it, and by a test that verifies with the same canonical serializer. Core's own verifier has not run against the executor. Step 5 is that check.
 - The query check (core's signature over the query) is tested with core's serializer, not with a live core.
 
-## Decisions needed
+## Decisions
 
-1. Approve the registration in core (step 3). It makes core trust the executor's answers.
-2. Choose the answer-key id and timeout, or accept the recommendations.
+1. **Approved by the owner** to proceed with the registration in core (step 3). Core's approval still needs a second person.
+2. Answer-key id and timeout: the recommended values are the ones to use.
