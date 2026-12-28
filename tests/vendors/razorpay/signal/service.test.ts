@@ -133,7 +133,7 @@ describe("Razorpay signal service", () => {
     expect(response.status).toBe(200);
     const envelope = (await response.json()) as SignedSignalAnswer;
     expect(envelope.answer).toEqual({
-      version: 1,
+      version: 2,
       source: "razorpay-payments",
       nonce: "nonce-1",
       signalKey: "payment.refundable",
@@ -148,10 +148,12 @@ describe("Razorpay signal service", () => {
       null,
       Buffer.from(serializer.serialize(envelope.answer)),
       signer.publicKey,
-      Buffer.from(envelope.signature.value, "base64"),
+      Buffer.from(envelope.signatures[0]!.signature, "base64"),
     );
     expect(ok).toBe(true);
-    expect(envelope.signature.keyId).toBe("signal-1");
+    expect(envelope.signatures).toHaveLength(1);
+    expect(envelope.signatures[0]!.keyId).toBe("signal-1");
+    expect(envelope.signatures[0]!.algorithm).toBe("ed25519");
   });
 
   it("reports false, signed, when the payment cannot cover the amount", async () => {

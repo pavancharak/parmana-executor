@@ -31,7 +31,7 @@ export async function answerPaymentRefundable(
   const doFetch = options.fetch ?? fetch;
   const now = options.now ?? (() => new Date());
   const base = {
-    version: 1 as const,
+    version: 2 as const,
     source: query.source,
     nonce: query.nonce,
     signalKey: query.signalKey,

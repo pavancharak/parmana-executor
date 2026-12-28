@@ -45,7 +45,7 @@ export interface SignedSignalQuery {
 
 export type SignalAnswerMessage =
   | {
-      readonly version: 1;
+      readonly version: 2;
       readonly source: string;
       readonly nonce: string;
       readonly signalKey: string;
@@ -57,7 +57,7 @@ export type SignalAnswerMessage =
       readonly validUntil: string;
     }
   | {
-      readonly version: 1;
+      readonly version: 2;
       readonly source: string;
       readonly nonce: string;
       readonly signalKey: string;
@@ -67,15 +67,15 @@ export type SignalAnswerMessage =
       readonly reason: string;
     };
 
+/** Core's answer envelope: the answer, and a list of signatures over its canonical JSON. */
 export interface SignedSignalAnswer {
   readonly answer: SignalAnswerMessage;
-  readonly signature: {
+  readonly signatures: ReadonlyArray<{
     readonly algorithm: "ed25519";
     readonly keyId: string;
-    readonly value: string;
-  };
+    readonly signature: string;
+  }>;
 }
-
 export type VerifiedQuery =
   | { readonly ok: true; readonly query: SignalQueryMessage }
   | { readonly ok: false; readonly reason: string };
@@ -160,5 +160,5 @@ export function signAnswer(
     Buffer.from(serializer.serialize(answer)),
     key,
   ).toString("base64");
-  return { answer, signature: { algorithm: "ed25519", keyId, value } };
+  return { answer, signatures: [{ algorithm: "ed25519", keyId, signature: value }] };
 }
