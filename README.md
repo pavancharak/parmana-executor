@@ -20,4 +20,4 @@ npm run build
 npm test
 ```
 
-Settings, the vendor credential rules and the Vercel deployment are in [docs/VERCEL.md](docs/VERCEL.md). Do not put credentials in the repository or in chat.
+The first test-mode Razorpay refund is in [docs/RAZORPAY-TEST-RUN.md](docs/RAZORPAY-TEST-RUN.md). Do not put credentials in the repository or in chat.
