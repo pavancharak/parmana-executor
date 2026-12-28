@@ -30,13 +30,29 @@ Set these in the project's Production environment. The names are exact.
 
 Do not set `PARMANA_ALLOW_UNPINNED_KEY`. Do not set `PARMANA_NONCE_STORE`, so the default (`postgres`) applies.
 
+## Step 2b: set up the signal (optional for the refund, needed for the signal check)
+
+The signal answers whether a payment is refundable. Set these in the same Production environment. Names only; values are entered at a prompt, never in chat.
+
+| Name | Value | Secret? |
+| --- | --- | --- |
+| `PARMANA_SIGNAL_AUDIENCE` | The https URL core queries, exactly as core registers it | No |
+| `PARMANA_SIGNAL_PARMANA_PUBLIC_KEY_PEM` | Core's public key, which signs each query | No |
+| `PARMANA_SIGNAL_SIGNING_KEY_PEM` | The executor's own Ed25519 private key, which signs each answer | **Yes** |
+| `RAZORPAY_CORE_READ_KEY` | A read-only Razorpay test key, `rzp_test_...:secret`. Not the refund key | **Yes** |
+
+Create the answer key on your machine. Keep the private key out of chat and out of files in the repository. Core must be given the matching public key before it trusts an answer.
+
+Do not set `PARMANA_SIGNAL_AUDIENCE` until core is ready to query it. A partial setup refuses to start, which is the intended safety check.
+
 ## Step 3: deploy and check
 
 1. Deploy from `main`.
 2. Check `/health` returns `200` with `{"status":"UP"}`.
 3. Check an unsigned `POST /execute` is refused with `403`.
+4. If the signal is set up: `POST /signal` with no body or an unsigned body returns `403`, and `GET /signal` returns `405`. Without the signal set up, `POST /signal` returns `503`.
 
-## Step 4: run the refund
+## Step 5: run the refund
 
 Core sends one signed release for one test-mode payment, for a small amount.
 
