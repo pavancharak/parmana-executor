@@ -4,6 +4,7 @@ import { Pool } from "pg";
 
 import { ConfigError, loadServiceConfig } from "./config.js";
 import { createGenericConnector } from "./connector.js";
+import { withVendorModules } from "./vendors/index.js";
 import { createExecutionService } from "./execution-service.js";
 import { PostgresReleaseLedger } from "./release-ledger.js";
 import { PostgresNonceStore } from "./postgres-nonce-store.js";
@@ -19,7 +20,7 @@ export function buildService(env: NodeJS.ProcessEnv) {
     readFile: (path) => readFileSync(path, "utf8"),
   });
 
-  const connector = createGenericConnector(config.manifest);
+  const connector = withVendorModules(createGenericConnector(config.manifest));
   const pool =
     config.nonceStore === "postgres" && config.databaseUrl !== undefined
       ? new Pool({ connectionString: config.databaseUrl, max: 2 })

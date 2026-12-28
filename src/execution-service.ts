@@ -122,7 +122,12 @@ export function createExecutionService(options: ExecutionServiceOptions) {
 
     try {
       const response = await options.connector.execute(
-        { capability: release.capability, parameters: release.parameters as Record<string, unknown> },
+        {
+          capability: release.capability,
+          parameters: release.parameters as Record<string, unknown>,
+          target: release.target,
+          businessTransactionId: release.businessTransactionId,
+        },
         {
           credential: {
             providerId: "execution-service",
@@ -248,7 +253,12 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     let answerBody: Record<string, unknown>;
     try {
       const response = await options.connector.execute(
-        { capability: request.action, parameters: request.parameters },
+        {
+          capability: request.action,
+          parameters: request.parameters,
+          target: request.target,
+          businessTransactionId: request.businessTransactionId,
+        },
         {
           credential: {
             providerId: "execution-service",
