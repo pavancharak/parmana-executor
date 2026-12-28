@@ -63,6 +63,8 @@ export interface ExecutionServiceOptions {
    * which protects one instance only.
    */
   readonly releaseLedger?: ReleaseLedger | undefined;
+  /** Optional. Serves POST /signal for a vendor's business signal, such as Razorpay's refundable check. */
+  readonly signal?: ((req: IncomingMessage, res: ServerResponse) => void) | undefined;
 }
 
 const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
@@ -172,6 +174,12 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     // Reports that the process is up. It reads no settings and checks nothing upstream.
     if (req.method === "GET" && req.url === "/health") {
       return send(res, 200, { status: "UP" });
+    }
+    if (req.url === "/signal") {
+      if (options.signal === undefined) {
+        return send(res, 503, { error: "signal is not configured on this service" });
+      }
+      return options.signal(req, res);
     }
     if (req.method !== "POST" || req.url !== "/execute") {
       return send(res, 404, { error: "not found" });

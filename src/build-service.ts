@@ -8,6 +8,8 @@ import { buildVendorRouter } from "./vendors/index.js";
 import { createExecutionService } from "./execution-service.js";
 import { PostgresReleaseLedger } from "./release-ledger.js";
 import { PostgresNonceStore } from "./postgres-nonce-store.js";
+import { createSignalHandler } from "./vendors/razorpay/signal/service.js";
+import { loadSignalConfig } from "./vendors/razorpay/signal/config.js";
 
 /**
  * Builds the execution service from environment variables. Used by the
@@ -21,6 +23,8 @@ export function buildService(env: NodeJS.ProcessEnv) {
   });
 
   const router = buildVendorRouter(createGenericConnector(config.manifest), config.credentialVariable, { env });
+  const signalConfig = loadSignalConfig(env);
+  const signal = signalConfig !== undefined ? createSignalHandler(signalConfig) : undefined;
   const readCredential = (variable: string): string => {
     const value = env[variable];
     if (value === undefined || value === "") {
@@ -43,6 +47,7 @@ export function buildService(env: NodeJS.ProcessEnv) {
       releaseOnly: config.releaseOnly,
       publicKey: config.publicKey,
       connector: router.connector,
+      signal,
       resolveCredential: () => readCredential(config.credentialVariable),
       credentialId: config.credentialVariable,
       resolveCredentialFor: (capability) => {
