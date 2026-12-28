@@ -14,12 +14,12 @@ const manifest = {
 
 describe("buildVendorRouter", () => {
   it("serves the manifest capabilities and the vendor capability together", () => {
-    const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN").connector;
+    const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} }).connector;
     expect(router.capabilities).toEqual(["httpbin:get", "payments:refund", "zerodha:place-order", "hubspot:deal-fetch", "hubspot:deal-update", "paytm:refund", "slack:post-message"]);
   });
 
   it("names each capability's own credential variable", () => {
-    const vendors = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN");
+    const vendors = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: { ZOHO_ORGANIZATION_ID: "12345" } });
     expect(vendors.credentialVariableFor("httpbin:get")).toBe("HTTPBIN_TOKEN");
     expect(vendors.credentialVariableFor("payments:refund")).toBe("RAZORPAY_AUTHORIZATION");
     expect(vendors.credentialVariableFor("zerodha:place-order")).toBeNull();
@@ -30,7 +30,7 @@ describe("buildVendorRouter", () => {
 
 
   it("refuses a live key without calling Razorpay", async () => {
-    const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN").connector;
+    const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} }).connector;
     const request: ConnectorRequest = {
       capability: "payments:refund",
       parameters: { amount: 100 },
@@ -41,5 +41,13 @@ describe("buildVendorRouter", () => {
     await expect(router.execute(request, { credential: live, timeoutMs: 1000 })).rejects.toMatchObject({
       code: "credential_invalid",
     });
+  });
+
+  it("serves Zoho only when its organization id is set", () => {
+    const without = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} });
+    const withId = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: { ZOHO_ORGANIZATION_ID: "12345" } });
+    expect(without.connector.capabilities).not.toContain("zoho:invoice-create");
+    expect(withId.connector.capabilities).toContain("zoho:invoice-create");
+    expect(withId.credentialVariableFor("zoho:invoice-create")).toBe("ZOHO_ACCESS_TOKEN");
   });
 });

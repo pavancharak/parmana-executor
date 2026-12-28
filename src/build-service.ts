@@ -20,7 +20,7 @@ export function buildService(env: NodeJS.ProcessEnv) {
     readFile: (path) => readFileSync(path, "utf8"),
   });
 
-  const router = buildVendorRouter(createGenericConnector(config.manifest), config.credentialVariable);
+  const router = buildVendorRouter(createGenericConnector(config.manifest), config.credentialVariable, { env });
   const readCredential = (variable: string): string => {
     const value = env[variable];
     if (value === undefined || value === "") {

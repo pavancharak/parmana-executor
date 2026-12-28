@@ -4,6 +4,7 @@ import { createZerodhaPaperConnector, ZERODHA_PLACE_ORDER_CAPABILITY } from "./z
 import { createHubSpotConnector, HUBSPOT_DEAL_FETCH_CAPABILITY, HUBSPOT_DEAL_UPDATE_CAPABILITY } from "./hubspot/hubspot-connector.js";
 import { createPaytmConnector, PAYTM_REFUND_CAPABILITY } from "./paytm/paytm-connector.js";
 import { createSlackConnector, SLACK_POST_MESSAGE_CAPABILITY } from "./slack/slack-connector.js";
+import { createZohoConnector, ZOHO_INVOICE_CREATE_CAPABILITY, ZOHO_INVOICE_FETCH_CAPABILITY } from "./zoho/zoho-connector.js";
 
 /** The environment variable that holds the Razorpay credential. */
 export const RAZORPAY_CREDENTIAL_VARIABLE = "RAZORPAY_AUTHORIZATION";
@@ -13,12 +14,29 @@ export const HUBSPOT_CREDENTIAL_VARIABLE = "HUBSPOT_PRIVATE_APP_TOKEN";
 export const PAYTM_CREDENTIAL_VARIABLE = "PAYTM_MERCHANT_CREDENTIAL";
 /** The environment variable that holds the Slack bot token. */
 export const SLACK_CREDENTIAL_VARIABLE = "SLACK_BOT_TOKEN";
+/** The environment variables that hold the Zoho access token and the Zoho Books organization id. */
+export const ZOHO_CREDENTIAL_VARIABLE = "ZOHO_ACCESS_TOKEN";
+export const ZOHO_ORGANIZATION_VARIABLE = "ZOHO_ORGANIZATION_ID";
 
 export interface VendorRouter {
   /** The connector the service runs: a vendor module for its capabilities, the manifest connector for the rest. */
   readonly connector: GenericConnector;
   /** The environment variable that holds the credential for a capability's vendor, or null when the vendor needs none. */
   credentialVariableFor(capability: string): string | null;
+}
+
+/**
+ * Zoho needs its organization id as well as its token. Without the id its capabilities are
+ * not served, so they fail as unknown rather than sending calls with no organization.
+ */
+function zohoEntries(options: { readonly fetch?: typeof fetch; readonly env?: NodeJS.ProcessEnv }): Array<[string, { connector: GenericConnector; credentialVariable: string | null }]> {
+  const organizationId = options.env?.[ZOHO_ORGANIZATION_VARIABLE];
+  if (organizationId === undefined || organizationId === "") return [];
+  const connector = createZohoConnector({ organizationId, ...(options.fetch ? { fetch: options.fetch } : {}) });
+  return [ZOHO_INVOICE_FETCH_CAPABILITY, ZOHO_INVOICE_CREATE_CAPABILITY].map((capability) => [
+    capability,
+    { connector, credentialVariable: ZOHO_CREDENTIAL_VARIABLE },
+  ]);
 }
 
 /** HubSpot serves two capabilities from one connector, so both entries share it. */
@@ -41,7 +59,7 @@ function hubspotEntries(options: { readonly fetch?: typeof fetch }): Array<[stri
 export function buildVendorRouter(
   manifestConnector: GenericConnector,
   manifestCredentialVariable: string,
-  options: { readonly fetch?: typeof fetch } = {},
+  options: { readonly fetch?: typeof fetch; readonly env?: NodeJS.ProcessEnv } = {},
 ): VendorRouter {
   const modules = new Map<string, { connector: GenericConnector; credentialVariable: string | null }>([
     [
@@ -57,6 +75,7 @@ export function buildVendorRouter(
       { connector: createZerodhaPaperConnector(), credentialVariable: null },
     ],
     ...hubspotEntries(options),
+    ...zohoEntries(options),
     // Staging by default. Production is refused by the connector unless it is explicitly allowed.
     [PAYTM_REFUND_CAPABILITY, { connector: createPaytmConnector(options.fetch ? { fetch: options.fetch } : {}), credentialVariable: PAYTM_CREDENTIAL_VARIABLE }],
     // Duplicate protection looks for the transaction id in the channel before posting.
