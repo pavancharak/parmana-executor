@@ -5,6 +5,7 @@ import { createHubSpotConnector, HUBSPOT_DEAL_FETCH_CAPABILITY, HUBSPOT_DEAL_UPD
 import { createPaytmConnector, PAYTM_REFUND_CAPABILITY } from "./paytm/paytm-connector.js";
 import { createSlackConnector, SLACK_POST_MESSAGE_CAPABILITY } from "./slack/slack-connector.js";
 import { createZohoConnector, ZOHO_INVOICE_CREATE_CAPABILITY, ZOHO_INVOICE_FETCH_CAPABILITY } from "./zoho/zoho-connector.js";
+import { createGitHubConnector, GITHUB_COMMENT_CAPABILITY, GITHUB_PR_FETCH_CAPABILITY, GITHUB_PR_MERGE_CAPABILITY } from "./github/github-connector.js";
 
 /** The environment variable that holds the Razorpay credential. */
 export const RAZORPAY_CREDENTIAL_VARIABLE = "RAZORPAY_AUTHORIZATION";
@@ -17,12 +18,23 @@ export const SLACK_CREDENTIAL_VARIABLE = "SLACK_BOT_TOKEN";
 /** The environment variables that hold the Zoho access token and the Zoho Books organization id. */
 export const ZOHO_CREDENTIAL_VARIABLE = "ZOHO_ACCESS_TOKEN";
 export const ZOHO_ORGANIZATION_VARIABLE = "ZOHO_ORGANIZATION_ID";
+/** The environment variable that holds the GitHub App credential, "<app id>:<installation id>:<private key>". */
+export const GITHUB_CREDENTIAL_VARIABLE = "GITHUB_APP_CREDENTIAL";
 
 export interface VendorRouter {
   /** The connector the service runs: a vendor module for its capabilities, the manifest connector for the rest. */
   readonly connector: GenericConnector;
   /** The environment variable that holds the credential for a capability's vendor, or null when the vendor needs none. */
   credentialVariableFor(capability: string): string | null;
+}
+
+/** GitHub serves three capabilities from one connector. Its merge sends the expected head SHA, so a stale merge is refused. */
+function githubEntries(options: { readonly fetch?: typeof fetch }): Array<[string, { connector: GenericConnector; credentialVariable: string | null }]> {
+  const connector = createGitHubConnector(options.fetch ? { fetch: options.fetch } : {});
+  return [GITHUB_PR_FETCH_CAPABILITY, GITHUB_PR_MERGE_CAPABILITY, GITHUB_COMMENT_CAPABILITY].map((capability) => [
+    capability,
+    { connector, credentialVariable: GITHUB_CREDENTIAL_VARIABLE },
+  ]);
 }
 
 /**
@@ -76,6 +88,7 @@ export function buildVendorRouter(
     ],
     ...hubspotEntries(options),
     ...zohoEntries(options),
+    ...githubEntries(options),
     // Staging by default. Production is refused by the connector unless it is explicitly allowed.
     [PAYTM_REFUND_CAPABILITY, { connector: createPaytmConnector(options.fetch ? { fetch: options.fetch } : {}), credentialVariable: PAYTM_CREDENTIAL_VARIABLE }],
     // Duplicate protection looks for the transaction id in the channel before posting.

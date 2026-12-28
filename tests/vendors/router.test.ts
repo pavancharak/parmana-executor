@@ -15,7 +15,7 @@ const manifest = {
 describe("buildVendorRouter", () => {
   it("serves the manifest capabilities and the vendor capability together", () => {
     const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} }).connector;
-    expect(router.capabilities).toEqual(["httpbin:get", "payments:refund", "zerodha:place-order", "hubspot:deal-fetch", "hubspot:deal-update", "paytm:refund", "slack:post-message"]);
+    expect(router.capabilities).toEqual(["httpbin:get", "payments:refund", "zerodha:place-order", "hubspot:deal-fetch", "hubspot:deal-update", "github:pr-fetch", "github:pr-merge", "github:comment", "paytm:refund", "slack:post-message"]);
   });
 
   it("names each capability's own credential variable", () => {
@@ -49,5 +49,10 @@ describe("buildVendorRouter", () => {
     expect(without.connector.capabilities).not.toContain("zoho:invoice-create");
     expect(withId.connector.capabilities).toContain("zoho:invoice-create");
     expect(withId.credentialVariableFor("zoho:invoice-create")).toBe("ZOHO_ACCESS_TOKEN");
+  });
+
+  it("names the GitHub App credential for each GitHub capability", () => {
+    const vendors = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} });
+    expect(vendors.credentialVariableFor("github:pr-merge")).toBe("GITHUB_APP_CREDENTIAL");
   });
 });
