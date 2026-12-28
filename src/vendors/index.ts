@@ -1,20 +1,37 @@
 import type { GenericConnector } from "../connector.js";
 import { createRazorpayConnector, PAYMENTS_REFUND_CAPABILITY } from "./razorpay/razorpay-connector.js";
 
+/** The environment variable that holds the Razorpay credential. */
+export const RAZORPAY_CREDENTIAL_VARIABLE = "RAZORPAY_AUTHORIZATION";
+
+export interface VendorRouter {
+  /** The connector the service runs: a vendor module for its capabilities, the manifest connector for the rest. */
+  readonly connector: GenericConnector;
+  /** The environment variable that holds the credential for a capability's vendor. */
+  credentialVariableFor(capability: string): string;
+}
+
 /**
  * Vendor modules are code for actions a manifest cannot express. Each one serves
- * the capabilities listed here, and the router sends a request for any of them
- * to the module instead of the manifest connector.
+ * the capabilities listed here, with its own credential variable. The router sends
+ * a request to the module for its capability, and to the manifest connector otherwise.
  *
  * Live keys are refused: the Razorpay module is built with allowLiveKeys false.
  * Enabling live use is a separate decision, per vendor, in the design record.
  */
-export function withVendorModules(
+export function buildVendorRouter(
   manifestConnector: GenericConnector,
+  manifestCredentialVariable: string,
   options: { readonly fetch?: typeof fetch } = {},
-): GenericConnector {
-  const modules = new Map<string, GenericConnector>([
-    [PAYMENTS_REFUND_CAPABILITY, createRazorpayConnector({ allowLiveKeys: false, ...(options.fetch ? { fetch: options.fetch } : {}) })],
+): VendorRouter {
+  const modules = new Map<string, { connector: GenericConnector; credentialVariable: string }>([
+    [
+      PAYMENTS_REFUND_CAPABILITY,
+      {
+        connector: createRazorpayConnector({ allowLiveKeys: false, ...(options.fetch ? { fetch: options.fetch } : {}) }),
+        credentialVariable: RAZORPAY_CREDENTIAL_VARIABLE,
+      },
+    ],
   ]);
 
   for (const capability of modules.keys()) {
@@ -23,12 +40,23 @@ export function withVendorModules(
     }
   }
 
-  return {
+  const variables = new Map<string, string>();
+  for (const capability of manifestConnector.capabilities) variables.set(capability, manifestCredentialVariable);
+  for (const [capability, module] of modules) variables.set(capability, module.credentialVariable);
+
+  const connector: GenericConnector = {
     system: manifestConnector.system,
     capabilities: Object.freeze([...manifestConnector.capabilities, ...modules.keys()]),
     execute(request, context) {
       const module = modules.get(request.capability);
-      return (module ?? manifestConnector).execute(request, context);
+      return (module?.connector ?? manifestConnector).execute(request, context);
+    },
+  };
+
+  return {
+    connector,
+    credentialVariableFor(capability: string): string {
+      return variables.get(capability) ?? manifestCredentialVariable;
     },
   };
 }

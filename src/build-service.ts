@@ -4,7 +4,7 @@ import { Pool } from "pg";
 
 import { ConfigError, loadServiceConfig } from "./config.js";
 import { createGenericConnector } from "./connector.js";
-import { withVendorModules } from "./vendors/index.js";
+import { buildVendorRouter } from "./vendors/index.js";
 import { createExecutionService } from "./execution-service.js";
 import { PostgresReleaseLedger } from "./release-ledger.js";
 import { PostgresNonceStore } from "./postgres-nonce-store.js";
@@ -20,7 +20,14 @@ export function buildService(env: NodeJS.ProcessEnv) {
     readFile: (path) => readFileSync(path, "utf8"),
   });
 
-  const connector = withVendorModules(createGenericConnector(config.manifest));
+  const router = buildVendorRouter(createGenericConnector(config.manifest), config.credentialVariable);
+  const readCredential = (variable: string): string => {
+    const value = env[variable];
+    if (value === undefined || value === "") {
+      throw new ConfigError(`${variable} is not set`);
+    }
+    return value;
+  };
   const pool =
     config.nonceStore === "postgres" && config.databaseUrl !== undefined
       ? new Pool({ connectionString: config.databaseUrl, max: 2 })
@@ -35,15 +42,13 @@ export function buildService(env: NodeJS.ProcessEnv) {
       releaseAudience: config.releaseAudience,
       releaseOnly: config.releaseOnly,
       publicKey: config.publicKey,
-      connector,
-      resolveCredential: () => {
-        const value = env[config.credentialVariable];
-        if (value === undefined || value === "") {
-          throw new ConfigError(`${config.credentialVariable} is not set`);
-        }
-        return value;
-      },
+      connector: router.connector,
+      resolveCredential: () => readCredential(config.credentialVariable),
       credentialId: config.credentialVariable,
+      resolveCredentialFor: (capability) => {
+        const variable = router.credentialVariableFor(capability);
+        return { credentialId: variable, value: readCredential(variable) };
+      },
       timeoutMs: config.timeoutMs,
       nonceStore,
       releaseLedger,

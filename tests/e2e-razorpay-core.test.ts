@@ -10,7 +10,7 @@ import { toExecutableContent } from "@parmana/shared";
 
 import { createGenericConnector } from "../src/connector.js";
 import { createExecutionService } from "../src/execution-service.js";
-import { withVendorModules } from "../src/vendors/index.js";
+import { buildVendorRouter } from "../src/vendors/index.js";
 
 // End to end for a refund: the approval is signed by parmana-core's
 // AuthorizationSigner and sent by its HttpExecutionSystem. The Razorpay call is
@@ -73,13 +73,17 @@ const manifest = {
 };
 
 function serviceFor(credentialValue: string) {
-  const connector = withVendorModules(createGenericConnector(manifest), { fetch: fakeRazorpay });
+  const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { fetch: fakeRazorpay });
   return createExecutionService({
     bearerToken: BEARER,
     publicKey,
-    connector,
+    connector: router.connector,
     resolveCredential: () => credentialValue,
     credentialId: "RAZORPAY_AUTHORIZATION",
+    resolveCredentialFor: (capability) => ({
+      credentialId: router.credentialVariableFor(capability),
+      value: credentialValue,
+    }),
     nonceStore: new MemoryNonceStore(),
   });
 }

@@ -34,6 +34,11 @@ export interface ExecutionServiceOptions {
   readonly connector: GenericConnector;
   /** Returns the connector's secret value. It is read per request and never logged. */
   readonly resolveCredential: () => string;
+  /**
+   * Optional. The credential for one capability's vendor, so each vendor can use its own
+   * variable. When given, it is used instead of resolveCredential and credentialId.
+   */
+  readonly resolveCredentialFor?: (capability: string) => { readonly credentialId: string; readonly value: string };
   /** Name of the credential reference, for error messages and the credential handle. */
   readonly credentialId: string;
   readonly timeoutMs?: number;
@@ -80,6 +85,11 @@ export function createExecutionService(options: ExecutionServiceOptions) {
   const expectedAuthorization = Buffer.from(`Bearer ${options.bearerToken}`);
 
   const releaseLedger = options.releaseLedger ?? new MemoryReleaseLedger();
+
+  const credentialFor = (capability: string) =>
+    options.resolveCredentialFor !== undefined
+      ? options.resolveCredentialFor(capability)
+      : { credentialId: options.credentialId, value: options.resolveCredential() };
 
   const handleExternalRelease = async (body: SignedExternalRelease, res: ServerResponse): Promise<void> => {
     if (options.releaseAudience === undefined) {
@@ -131,8 +141,7 @@ export function createExecutionService(options: ExecutionServiceOptions) {
         {
           credential: {
             providerId: "execution-service",
-            credentialId: options.credentialId,
-            value: options.resolveCredential(),
+            ...credentialFor(release.capability),
           },
           timeoutMs: options.timeoutMs ?? 10_000,
         },
@@ -262,8 +271,7 @@ export function createExecutionService(options: ExecutionServiceOptions) {
         {
           credential: {
             providerId: "execution-service",
-            credentialId: options.credentialId,
-            value: options.resolveCredential(),
+            ...credentialFor(request.action),
           },
           timeoutMs: options.timeoutMs ?? 10_000,
         },
