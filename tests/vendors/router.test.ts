@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createGenericConnector, type ConnectorRequest, type CredentialHandle } from "../../src/connector.js";
-import { buildVendorRouter } from "../../src/vendors/index.js";
 
-const credential: CredentialHandle = { providerId: "test", credentialId: "cred", value: "rzp_test_abc123:secret" };
+import { createGenericConnector, type CredentialHandle } from "../../src/connector.js";
+import { buildVendorRouter } from "../../src/vendors/index.js";
+import { VENDOR_MODULES } from "../../src/vendors/registry.js";
+import type { VendorModule } from "../../src/vendors/types.js";
 
 const manifest = {
   system: "httpbin",
@@ -11,48 +12,78 @@ const manifest = {
   credential: { type: "bearer", secretRef: "HTTPBIN_TOKEN" },
   capabilities: [{ id: "httpbin:get", method: "GET", path: "/get", effect: "read" }],
 };
+const credential: CredentialHandle = { providerId: "test", credentialId: "x", value: "v" };
+
+/** A fake vendor that answers with its own id, so a test can see which vendor ran. */
+function fakeVendor(id: string, capabilities: string[], credentialVariable: string | null, configured = true): VendorModule {
+  return {
+    id,
+    capabilities,
+    credentialVariable,
+    create: () =>
+      configured
+        ? {
+            system: id,
+            capabilities,
+            execute: async () => ({ success: true, metadata: { status: 200, body: { vendor: id } } }),
+          }
+        : undefined,
+  };
+}
+
+const generic = () => createGenericConnector(manifest);
 
 describe("buildVendorRouter", () => {
-  it("serves the manifest capabilities and the vendor capability together", () => {
-    const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} }).connector;
-    expect(router.capabilities).toEqual(["httpbin:get", "payments:refund", "zerodha:place-order", "hubspot:deal-fetch", "hubspot:deal-update", "github:pr-fetch", "github:pr-merge", "github:comment", "paytm:refund", "slack:post-message"]);
+  it("sends each capability to its own vendor and the rest to the manifest connector", async () => {
+    const router = buildVendorRouter(generic(), "HTTPBIN_TOKEN", { modules: [fakeVendor("alpha", ["alpha:do"], "ALPHA_TOKEN")] });
+
+    const alpha = await router.connector.execute({ capability: "alpha:do", parameters: {} }, { credential, timeoutMs: 1000 });
+    expect(alpha.metadata.body).toEqual({ vendor: "alpha" });
+    expect(router.connector.capabilities).toEqual(["httpbin:get", "alpha:do"]);
   });
 
-  it("names each capability's own credential variable", () => {
-    const vendors = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: { ZOHO_ORGANIZATION_ID: "12345" } });
-    expect(vendors.credentialVariableFor("httpbin:get")).toBe("HTTPBIN_TOKEN");
-    expect(vendors.credentialVariableFor("payments:refund")).toBe("RAZORPAY_AUTHORIZATION");
-    expect(vendors.credentialVariableFor("zerodha:place-order")).toBeNull();
-    expect(vendors.credentialVariableFor("hubspot:deal-update")).toBe("HUBSPOT_PRIVATE_APP_TOKEN");
-    expect(vendors.credentialVariableFor("paytm:refund")).toBe("PAYTM_MERCHANT_CREDENTIAL");
-    expect(vendors.credentialVariableFor("slack:post-message")).toBe("SLACK_BOT_TOKEN");
-  });
-
-
-  it("refuses a live key without calling Razorpay", async () => {
-    const router = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} }).connector;
-    const request: ConnectorRequest = {
-      capability: "payments:refund",
-      parameters: { amount: 100 },
-      target: "pay_TestPayment01",
-      businessTransactionId: "txn-router-1",
-    };
-    const live = { ...credential, value: "rzp_live_abc123:secret" };
-    await expect(router.execute(request, { credential: live, timeoutMs: 1000 })).rejects.toMatchObject({
-      code: "credential_invalid",
+  it("names each capability's credential variable", () => {
+    const router = buildVendorRouter(generic(), "HTTPBIN_TOKEN", {
+      modules: [fakeVendor("alpha", ["alpha:do"], "ALPHA_TOKEN"), fakeVendor("beta", ["beta:read"], null)],
     });
+    expect(router.credentialVariableFor("httpbin:get")).toBe("HTTPBIN_TOKEN");
+    expect(router.credentialVariableFor("alpha:do")).toBe("ALPHA_TOKEN");
+    expect(router.credentialVariableFor("beta:read")).toBeNull();
+    expect(router.credentialVariableFor("nobody:here")).toBeNull();
   });
 
-  it("serves Zoho only when its organization id is set", () => {
-    const without = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} });
-    const withId = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: { ZOHO_ORGANIZATION_ID: "12345" } });
-    expect(without.connector.capabilities).not.toContain("zoho:invoice-create");
-    expect(withId.connector.capabilities).toContain("zoho:invoice-create");
-    expect(withId.credentialVariableFor("zoho:invoice-create")).toBe("ZOHO_ACCESS_TOKEN");
+  it("refuses a capability that two vendors serve", () => {
+    expect(() =>
+      buildVendorRouter(generic(), "HTTPBIN_TOKEN", {
+        modules: [fakeVendor("alpha", ["shared:do"], "A"), fakeVendor("beta", ["shared:do"], "B")],
+      }),
+    ).toThrow("served twice");
   });
 
-  it("names the GitHub App credential for each GitHub capability", () => {
-    const vendors = buildVendorRouter(createGenericConnector(manifest), "HTTPBIN_TOKEN", { env: {} });
-    expect(vendors.credentialVariableFor("github:pr-merge")).toBe("GITHUB_APP_CREDENTIAL");
+  it("serves nothing from a vendor that is not configured", () => {
+    const router = buildVendorRouter(generic(), "HTTPBIN_TOKEN", { modules: [fakeVendor("alpha", ["alpha:do"], "A", false)] });
+    expect(router.connector.capabilities).toEqual(["httpbin:get"]);
+    expect(router.credentialVariableFor("alpha:do")).toBeNull();
+  });
+
+  it("removing one vendor leaves every other vendor exactly as it was", async () => {
+    const alpha = fakeVendor("alpha", ["alpha:do"], "A");
+    const beta = fakeVendor("beta", ["beta:do"], "B");
+    const without = buildVendorRouter(generic(), "HTTPBIN_TOKEN", { modules: [beta] });
+
+    const ran = await without.connector.execute({ capability: "beta:do", parameters: {} }, { credential, timeoutMs: 1000 });
+    expect(ran.metadata.body).toEqual({ vendor: "beta" });
+    expect(without.credentialVariableFor("beta:do")).toBe("B");
+    await expect(without.connector.execute({ capability: "alpha:do", parameters: {} }, { credential, timeoutMs: 1000 })).rejects.toMatchObject({
+      code: "unknown_capability",
+    });
+    expect(buildVendorRouter(generic(), "HTTPBIN_TOKEN", { modules: [alpha, beta] }).connector.capabilities).toContain("alpha:do");
+  });
+
+  it("registers each vendor once and no capability twice", () => {
+    const ids = VENDOR_MODULES.map((module) => module.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const capabilities = VENDOR_MODULES.flatMap((module) => module.capabilities);
+    expect(new Set(capabilities).size).toBe(capabilities.length);
   });
 });

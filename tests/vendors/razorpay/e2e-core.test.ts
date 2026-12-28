@@ -8,9 +8,9 @@ import { MemoryNonceStore } from "@parmana/envelope-verifier";
 import { HttpExecutionSystem, type ExecutionRequest } from "@parmana/execution-system";
 import { toExecutableContent } from "@parmana/shared";
 
-import { createGenericConnector } from "../src/connector.js";
-import { createExecutionService } from "../src/execution-service.js";
-import { buildVendorRouter } from "../src/vendors/index.js";
+import { createGenericConnector } from "../../../src/connector.js";
+import { createExecutionService } from "../../../src/execution-service.js";
+import { buildVendorRouter } from "../../../src/vendors/index.js";
 
 // End to end for a refund: the approval is signed by parmana-core's
 // AuthorizationSigner and sent by its HttpExecutionSystem. The Razorpay call is
