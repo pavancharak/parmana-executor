@@ -2,6 +2,22 @@
 
 This runs one refund against Razorpay's test mode, through a new Vercel project for this repository. The owner does every step that needs a secret. No secret goes in chat, in the repository, or in a file.
 
+## Checklist
+
+Tick each box as it is done. Steps must go in this order.
+
+- [ ] 1. Razorpay test-mode key pair created, and a test-mode payment id (`pay_...`) chosen that has not been refunded.
+- [ ] 2. Postgres database and runtime role created. Not the owner role, not the CI reader role.
+- [ ] 3. Answer-key pair created on your machine. The private key is kept out of chat and out of the repository.
+- [ ] 4. Core registration submitted in core through maker-checker: name `razorpay-payments`, endpoint = the executor's `/signal` URL, timeout 10000, the public answer key, key id `signal-1`.
+- [ ] 5. Core registration approved by a second person, who is not the owner and holds their own step-up key.
+- [ ] 6. Vercel project created from `pavancharak/parmana-executor` (Step 1).
+- [ ] 7. Environment variables set (Steps 2 and 2b). Values entered at a prompt, never in chat.
+- [ ] 8. Deployed from `main`. `/health` returns 200 and an unsigned `POST /execute` returns 403 (Step 3).
+- [ ] 9. Signal checks pass: `GET /signal` returns 405, and an unsigned `POST /signal` returns 403 (Step 3).
+- [ ] 10. Core policy condition for `payment.refundable` submitted and approved through maker-checker.
+- [ ] 11. Refund run once in test mode, and the same release sent again returns the same answer with no second refund (Step 4).
+
 ## Before you start
 
 - A Razorpay test-mode key pair, from the Razorpay dashboard in test mode.
