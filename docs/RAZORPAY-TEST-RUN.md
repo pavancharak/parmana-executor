@@ -52,7 +52,7 @@ Do not set `PARMANA_SIGNAL_AUDIENCE` until core is ready to query it. A partial 
 3. Check an unsigned `POST /execute` is refused with `403`.
 4. If the signal is set up: `POST /signal` with no body or an unsigned body returns `403`, and `GET /signal` returns `405`. Without the signal set up, `POST /signal` returns `503`.
 
-## Step 5: run the refund
+## Step 4: run the refund
 
 Core sends one signed release for one test-mode payment, for a small amount.
 
