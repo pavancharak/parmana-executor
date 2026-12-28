@@ -1,0 +1,94 @@
+name: CI
+
+# Installs from the lock file, then runs the build, the typecheck and the full
+# test suite on every pull request and on every push to main.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    env:
+      NODE_ENV: test
+      PARMANA_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Required by @parmana/shared's config loader, which the crypto bootstrap
+      # calls. The directory only needs to exist; the service does not read policies.
+      - name: Create the policy directory
+        run: |
+          dir="$RUNNER_TEMP/parmana-policies"
+          mkdir -p "$dir"
+          echo "PARMANA_POLICY_DIR=$dir" >> "$GITHUB_ENV"
+
+      - name: Install from the lock file
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npx vitest run
+
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Fails on critical findings only. High findings in published dependencies
+      # cannot be fixed in this repository yet, so they are reported in the log.
+      - name: Audit production dependencies (critical)
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Report high findings
+        run: npm audit --omit=dev --audit-level=high || true
+
+  container-build:
+    runs-on: ubuntu-latest
+    # Builds the image on every change, so a broken Dockerfile fails in review. Does not push.
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t parmana-connect:ci .
