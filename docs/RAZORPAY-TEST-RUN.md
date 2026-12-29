@@ -18,6 +18,32 @@ Tick each box as it is done. Steps must go in this order.
 - [ ] 10. Core policy condition for `payment.refundable` submitted and approved through maker-checker.
 - [ ] 11. Refund run once in test mode, and the same release sent again returns the same answer with no second refund (Step 4).
 
+## Database setup (once)
+
+The executor uses two Postgres roles, so the running service never has rights to create tables.
+
+- **Migration role** (`parmana_migrate`): owns the tables. Used once, from your machine, to run `npm run migrate`.
+- **Runtime role** (`parmana_runtime`): reads and writes the tables. Its connection string is `PARMANA_DATABASE_URL` in Vercel.
+
+Run the migration as the migration role. It creates three tables: `parmana_connect_nonces`, `parmana_connect_release_ledger` and `parmana_connect_kill_switch`.
+
+Then grant the runtime role access. **A grant must be run by the table's owner** (the migration role). A grant run from another role can report success without granting anything.
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON parmana_connect_nonces, parmana_connect_release_ledger TO parmana_runtime;
+GRANT SELECT ON parmana_connect_kill_switch TO parmana_runtime;
+```
+
+Check the grant from the runtime role. It must print `runtime role can read the kill switch`:
+
+```bash
+$env:PARMANA_DATABASE_URL = Read-Host "Runtime connection string"
+node -e "const {Pool}=require('pg');const p=new Pool({connectionString:process.env.PARMANA_DATABASE_URL});p.query('SELECT engaged FROM parmana_connect_kill_switch').then(()=>{console.log('runtime role can read the kill switch');return p.end()}).catch(e=>{console.log('failed: '+e.message);return p.end()})"
+Remove-Item Env:PARMANA_DATABASE_URL
+```
+
+If the runtime role can't read a table, the executor fails closed: the kill switch check can't run, so every release is refused. Check the grant before deploying.
+
 ## Before you start
 
 - A Razorpay test-mode key pair, from the Razorpay dashboard in test mode.
