@@ -1,6 +1,6 @@
 # Decision: how policy versions, checker scope and approvals are governed
 
-- **Status:** Proposed. Needs the owner's approval. The changes are in parmana-core and need approval before anyone builds them.
+- **Status:** Approved by the owner (Pavan Charak), 2026-12-29, in part. The changes are in parmana-core and are not yet built. Item 3 of the owner decisions is still open.
 - **Date:** 2026-12-29
 - **Context:** While proposing `razorpay-refund`, core refused approval because `razorpay-refund` `1.0.0` already existed with different content. Its origin is unknown: it is not in core's repository, and the pending-change list shows no approved proposal for it. Checker scope was also set by hand in an environment variable and took effect only after a redeploy.
 
@@ -23,8 +23,8 @@
 - Trace `razorpay-refund` `1.0.0`: who wrote it, when, and whether anything uses it. Use core's audit trail. Until then, do not approve any change that depends on it.
 - Propose `razorpay-refund` `1.0.1` as the working version, as already drafted. Do not approve `1.0.0`.
 
-## Owner decisions needed
+## Decisions
 
-1. Approve the four decisions above.
-2. Confirm that `razorpay-refund` `1.0.0` must be traced before `1.0.1` is approved.
-3. Name who may approve checker-scope changes. The approver must not be the proposer.
+1. **Approved by the owner:** the four decisions above.
+2. **Approved by the owner:** `razorpay-refund` `1.0.0` must be traced before `1.0.1` is approved.
+3. **Open:** name who may approve checker-scope changes. The approver must not be the proposer. Until named, no change to checker scope can be approved.
