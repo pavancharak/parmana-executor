@@ -7,6 +7,7 @@ import { createGenericConnector } from "./connector.js";
 import { buildVendorRouter } from "./vendors/index.js";
 import { createExecutionService } from "./execution-service.js";
 import { PostgresReleaseLedger } from "./release-ledger.js";
+import { PostgresKillSwitch } from "./kill-switch.js";
 import { PostgresNonceStore } from "./postgres-nonce-store.js";
 import { createSignalHandler } from "./vendors/razorpay/signal/service.js";
 import { loadSignalConfig } from "./vendors/razorpay/signal/config.js";
@@ -38,6 +39,7 @@ export function buildService(env: NodeJS.ProcessEnv) {
       : undefined;
   const nonceStore = pool !== undefined ? new PostgresNonceStore(pool) : undefined;
   const releaseLedger = pool !== undefined ? new PostgresReleaseLedger(pool) : undefined;
+  const killSwitch = pool !== undefined ? new PostgresKillSwitch(pool) : undefined;
 
   return {
     config,
@@ -58,6 +60,7 @@ export function buildService(env: NodeJS.ProcessEnv) {
       timeoutMs: config.timeoutMs,
       nonceStore,
       releaseLedger,
+      killSwitch,
     }),
   };
 }

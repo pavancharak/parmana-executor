@@ -6,6 +6,7 @@ import { EnvelopeVerifier, MemoryNonceStore, type NonceStore } from "@parmana/en
 import { toExecutableContent, type SignedExecutionAuthorization } from "@parmana/shared";
 
 import { ConnectorError, type GenericConnector } from "./connector.js";
+import { isKillSwitchEngaged, type KillSwitch, MemoryKillSwitch } from "./kill-switch.js";
 import {
   checkExternalRelease,
   isSignedExternalRelease,
@@ -63,6 +64,12 @@ export interface ExecutionServiceOptions {
    * which protects one instance only.
    */
   readonly releaseLedger?: ReleaseLedger | undefined;
+  /**
+   * The operator kill switch, read before every release runs. While engaged, no new release
+   * runs, and a state that cannot be read counts as engaged. Defaults to not engaged, which
+   * suits tests and the memory store only.
+   */
+  readonly killSwitch?: KillSwitch | undefined;
   /** Optional. Serves POST /signal for a vendor's business signal, such as Razorpay's refundable check. */
   readonly signal?: ((req: IncomingMessage, res: ServerResponse) => void) | undefined;
 }
@@ -87,6 +94,7 @@ export function createExecutionService(options: ExecutionServiceOptions) {
   const expectedAuthorization = Buffer.from(`Bearer ${options.bearerToken}`);
 
   const releaseLedger = options.releaseLedger ?? new MemoryReleaseLedger();
+  const killSwitch = options.killSwitch ?? new MemoryKillSwitch();
 
   const credentialFor = (capability: string) =>
     options.resolveCredentialFor !== undefined
@@ -111,6 +119,10 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     }
 
     const { release } = check;
+    // Checked before the claim, so a refused release is not used up and can run after a reset.
+    if (await isKillSwitchEngaged(killSwitch)) {
+      return send(res, 503, { error: "kill switch is engaged; no release runs" });
+    }
     const claim = await releaseLedger.claim(release.businessTransactionId, release.expiresAt);
     if (!claim.claimed) {
       // A repeat gets the first answer. Nothing runs again.
@@ -239,6 +251,11 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     // Fail closed: the authorization must name this action.
     if (request.authorization.payload.grantedCapability !== request.action) {
       return send(res, 403, { error: "authorization does not cover this action" });
+    }
+
+    // Checked before the nonce is consumed, so a refused request does not use up its authorization.
+    if (await isKillSwitchEngaged(killSwitch)) {
+      return send(res, 503, { error: "kill switch is engaged; no release runs" });
     }
 
     // Consume the nonce last. Every side-effect-free check has passed, so this

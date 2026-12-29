@@ -13,6 +13,7 @@ import { toExecutableContent } from "@parmana/shared";
 import { createGenericConnector } from "../src/connector.js";
 import { createExecutionService } from "../src/execution-service.js";
 import { MemoryReleaseLedger } from "../src/release-ledger.js";
+import { MemoryKillSwitch } from "../src/kill-switch.js";
 
 // CryptoBootstrap reads PARMANA_POLICY_DIR. It only needs a directory here.
 process.env.PARMANA_POLICY_DIR ??= mkdtempSync(join(tmpdir(), "parmana-policies-"));
@@ -37,6 +38,7 @@ let serviceUrl: string;
 let serviceCalls = 0;
 // Swapped for a fresh ledger before each test, so each test starts with no claimed transactions.
 let currentLedger = new MemoryReleaseLedger();
+let currentKillSwitch: { isEngaged(): Promise<boolean> } = new MemoryKillSwitch();
 
 beforeAll(async () => {
   upstream = createServer((req, res) => {
@@ -77,6 +79,7 @@ beforeAll(async () => {
       claim: (id, expiresAt) => currentLedger.claim(id, expiresAt),
       complete: (id, answer) => currentLedger.complete(id, answer),
     },
+    killSwitch: { isEngaged: () => currentKillSwitch.isEngaged() },
   });
   service = await handler.listen(0);
   serviceUrl = `http://127.0.0.1:${(service.address() as AddressInfo).port}`;
@@ -90,6 +93,7 @@ afterAll(async () => {
 beforeEach(() => {
   upstreamCalls = [];
   currentLedger = new MemoryReleaseLedger();
+  currentKillSwitch = new MemoryKillSwitch();
 });
 
 async function authorize(overrides: { parameters?: Record<string, unknown>; grantedCapability?: string } = {}) {
@@ -297,5 +301,36 @@ describe("execution service", () => {
     const result = await post(body(signed, {}));
 
     expect(JSON.stringify(result.json)).not.toContain(SECRET);
+  });
+  it("runs no release while the kill switch is engaged", async () => {
+    const killSwitch = new MemoryKillSwitch(true);
+    currentKillSwitch = killSwitch;
+    const { signed } = await authorize();
+    const result = await post(body(signed));
+
+    expect(result.status).toBe(503);
+    expect(upstreamCalls).toEqual([]);
+  });
+
+  it("runs a refused release after a reset, because the refusal used nothing up", async () => {
+    const killSwitch = new MemoryKillSwitch(true);
+    currentKillSwitch = killSwitch;
+    const { signed } = await authorize();
+    expect((await post(body(signed))).status).toBe(503);
+
+    killSwitch.release();
+    const result = await post(body(signed));
+
+    expect(result.status).toBe(200);
+    expect(upstreamCalls).toHaveLength(1);
+  });
+
+  it("fails closed when the kill switch cannot be read", async () => {
+    currentKillSwitch = { isEngaged: () => Promise.reject(new Error("database unreachable")) };
+    const { signed } = await authorize();
+    const result = await post(body(signed));
+
+    expect(result.status).toBe(503);
+    expect(upstreamCalls).toEqual([]);
   });
 });
