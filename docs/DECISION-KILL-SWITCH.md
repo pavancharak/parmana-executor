@@ -1,6 +1,6 @@
 # Decision: a live operator kill switch for core and the executor
 
-- **Status:** Proposed. Needs the owner's approval before anyone builds it.
+- **Status:** Approved by the owner (Pavan Charak), 2026-12-29. Not yet built. The approvers for trip and reset still need naming (see below).
 - **Date:** 2026-12-29
 - **Closes:** audit gap G-122 (no operator kill switch, no fresh check that a stop is in force), and the stop-side part of G-145 (probe key handling).
 
@@ -27,8 +27,8 @@ The probe key is read from one managed secret and checked at startup, so the rep
 - It does not recall releases already completed. Recalling a completed payment is a vendor action, handled outside this design.
 - It does not replace the existing stop controls (policy version, connector revocation, key removal). They stay in place.
 
-## Owner decisions needed
+## Decisions
 
-1. Approve the design above.
-2. Confirm who may approve a trip and who may approve a reset. Under the maker-checker rule, the approver cannot be the person who proposed the change.
-3. Confirm the fail-closed rule in point 4.
+1. **Approved by the owner:** the design above.
+2. **Open:** name who may approve a trip and who may approve a reset. The approver must always be a different person from the proposer. Until named, a trip or reset cannot be approved.
+3. **Approved with item 1:** fail closed when the stop state cannot be read.
