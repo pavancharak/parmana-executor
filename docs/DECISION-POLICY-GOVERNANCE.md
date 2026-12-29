@@ -28,3 +28,12 @@
 1. **Approved by the owner:** the four decisions above.
 2. **Approved by the owner:** `razorpay-refund` `1.0.0` must be traced before `1.0.1` is approved.
 3. **Approved by the owner:** Pavan Charak (`pavancharak`) proposes checker-scope changes, and Mamta (`mamta-checker`) approves them. The approver must be a different person from the proposer. Until this is built in core, the rule is enforced by who signs, not by the code.
+
+## Outcome record: razorpay-refund 1.0.0 rejected (2026-12-29)
+
+- **Pending change:** `e129caf2-41cc-46b8-a76d-ee08ec4f7c34` (`razorpay-refund` 1.0.0, proposed by `pavancharak` 2026-12-29T04:04:22Z).
+- **Resolved by:** `mamta-checker`, 2026-12-29T11:30:36Z, status `REJECTED`, with a step-up envelope signed for `reject`.
+- **Reason recorded:** "Superseded: policy 1.0.0 was approved by one person and is not in use; no change depends on it."
+- **Context:** the earlier approval of 1.0.0 (2026-10-14) was made by `maker-pavan` and `checker-pavan`, which are one person. The owner confirmed nothing uses 1.0.0 (see `docs/TRACE-RAZORPAY-REFUND-1.0.0.md`).
+- **Core state at the time:** deployed from `main` at `f48fc670`, which includes the person index on the Vercel entry (#1120) and the shared governance builder (#1121).
+- **Checker key:** Mamta's API key was rotated after this action. Production rejects the old key (401) and accepts the new one.
