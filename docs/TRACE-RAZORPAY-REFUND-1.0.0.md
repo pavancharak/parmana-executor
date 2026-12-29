@@ -46,3 +46,9 @@ The approval took four minutes, and the proposer and approver are two callerIds 
 2. Owner, with `parmana_ci_reader` (never the owner role), read the stored `razorpay-refund` versions and compare their content hashes with `19ac591a…` (1.0.0) and `a0914ac4…` (1.1.0). The table name needs confirming first.
 3. Find which policy version Razorpay refunds are evaluated against.
 4. Record the answers in this file, dated, without rewriting the entries above.
+
+## Note, 2026-12-29: owner statement on use
+
+The owner (Pavan Charak) states that nothing uses `razorpay-refund` 1.0.0. This answers "whether anything uses it" from the owner's knowledge. It has not been checked against logs or consumers from here.
+
+Still open: the content of `1.0.0`, and whether core would evaluate a refund against it. Those two are not answered by the statement above. Because nothing uses `1.0.0`, no change that depends on it is needed, and the gate in the governance decision is met for this version.
