@@ -1,6 +1,6 @@
 # Decision: a live operator kill switch for core and the executor
 
-- **Status:** Approved by the owner (Pavan Charak), 2026-12-29. Not yet built. The approvers for trip and reset still need naming (see below).
+- **Status:** Approved by the owner (Pavan Charak), 2026-12-29, with approvers named. Not yet built.
 - **Date:** 2026-12-29
 - **Closes:** audit gap G-122 (no operator kill switch, no fresh check that a stop is in force), and the stop-side part of G-145 (probe key handling).
 
@@ -30,5 +30,8 @@ The probe key is read from one managed secret and checked at startup, so the rep
 ## Decisions
 
 1. **Approved by the owner:** the design above.
-2. **Open:** name who may approve a trip and who may approve a reset. The approver must always be a different person from the proposer. Until named, a trip or reset cannot be approved.
+2. **Approvers, named by the owner, 2026-12-29:**
+   - **Trip:** pavancharak approves a trip. Someone other than pavancharak must propose it.
+   - **Reset:** mamta-checker approves a reset. Someone other than mamta-checker must propose it.
+   The approver must always be a different person from the proposer.
 3. **Approved with item 1:** fail closed when the stop state cannot be read.
