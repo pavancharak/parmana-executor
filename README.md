@@ -2,12 +2,14 @@
 
 The executor carries out actions that Parmana Core has approved. It checks each signed release, records it as used, and then calls the vendor. It is the only service that holds vendor credentials.
 
+The executor is one of three repositories. [parmana-core](https://github.com/pavancharak/parmana-core) decides and signs. [parmana-verifier](https://github.com/pavancharak/parmana-verifier) checks signed records offline.
+
 Core decides and signs, the executor acts. See [docs/DECISION-SINGLE-EXECUTOR.md](docs/DECISION-SINGLE-EXECUTOR.md) for the design.
 
 ## Status
 
-- Accepted design. Renaming from `parmana-connect` is still to do.
-- Razorpay refunds are in `src/vendors/razorpay/`, moved from `parmana-connectors`. Their duplicate protection and checks are tested.
+- Accepted design. This repository replaces `parmana-connect`, which is archived.
+- Vendors are in `src/vendors/`: Razorpay, Paytm, Slack and GitHub. Razorpay refunds were moved from the archived `parmana-connectors` repository, and their duplicate protection and checks are tested. The Paytm, Slack and GitHub connectors are present, and their test coverage is not described in this README.
 - End to end, tested with parmana-core's signer and a fake Razorpay: an approved refund runs once, a repeat does not refund again, a changed amount and a live key create nothing.
 - Not yet tested against Razorpay's test mode or a deployed parmana-core.
 - Live use is off. Live keys are refused unless approved for that vendor.
