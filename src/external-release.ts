@@ -1,5 +1,6 @@
 import { createHash, verify, type KeyObject } from "node:crypto";
 
+import { ReleaseSigningKeyIds } from "@parmana/shared";
 import { CanonicalSerializer } from "@parmana/crypto";
 import type { NonceStore } from "@parmana/envelope-verifier";
 
@@ -14,17 +15,6 @@ import type { NonceStore } from "@parmana/envelope-verifier";
  * The check order and error meaning match typescript/src/crypto/release.ts in
  * parmana-core, which is the reference implementation.
  */
-
-/**
- * Key ids parmana-core signs releases with. The signature is still checked against the one
- * public key this service is configured with (PARMANA_PUBLIC_KEY), so a keyId only names
- * which signing key core used; it does not select a trust root. Production core signs with
- * alias/parmana-prod (PARMANA_SIGNING_KEY_ID); "default" is kept for releases signed before that.
- */
-export const RELEASE_KEY_IDS: readonly string[] = [
-  "default",
-  "alias/parmana-prod",
-];
 
 /**
  * Above this many bytes, parmana-core signs a release as a SHA-512 commitment
@@ -110,8 +100,10 @@ export async function checkExternalRelease(
   if (signature.algorithm !== "ed25519") {
     errors.push("signature.algorithm must be ed25519");
   }
-  if (!RELEASE_KEY_IDS.includes(signature.keyId)) {
-    errors.push(`signature.keyId must be one of ${RELEASE_KEY_IDS.join(", ")}`);
+  if (!(ReleaseSigningKeyIds as readonly string[]).includes(signature.keyId)) {
+    errors.push(
+      `signature.keyId must be one of ${ReleaseSigningKeyIds.join(", ")}`,
+    );
   }
   if (typeof signature.value !== "string") {
     errors.push("signature.value must be a string");
