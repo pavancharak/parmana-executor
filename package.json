@@ -24,14 +24,14 @@
     "@parmana/envelope-verifier": "6.0.7",
     "@parmana/execution-system": "5.0.0",
     "@parmana/shared": "6.0.8",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "ajv": "^8.20.0",
     "pg": "^8.23.1",
+    "typescript": "^7.1.2",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12",
-    "@types/pg": "^8.23.1",
-    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
