@@ -14,6 +14,8 @@ const AUDIENCE = "https://parmana-connect.example.com/execute";
 const NOW = new Date("2026-10-29T06:00:00.000Z");
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
 
+const CONTEXT = { parameters: { amount: 100 }, businessTransactionId: "t-1", action: "razorpay:refund" };
+
 const condition: ReleaseCondition = {
   signalKey: "payment.captured",
   source: "razorpay",
@@ -43,16 +45,16 @@ const throwingChecker: ConditionChecker = {
 
 describe("evaluateConditions", () => {
   it("holds when a release has no conditions", async () => {
-    expect(await evaluateConditions(undefined, [], NOW)).toEqual({ kind: "holds" });
-    expect(await evaluateConditions([], [], NOW)).toEqual({ kind: "holds" });
+    expect(await evaluateConditions(undefined, [], NOW, CONTEXT)).toEqual({ kind: "holds" });
+    expect(await evaluateConditions([], [], NOW, CONTEXT)).toEqual({ kind: "holds" });
   });
 
   it("holds when every condition's checker says it holds", async () => {
-    expect(await evaluateConditions([condition], [holdsChecker(true)], NOW)).toEqual({ kind: "holds" });
+    expect(await evaluateConditions([condition], [holdsChecker(true)], NOW, CONTEXT)).toEqual({ kind: "holds" });
   });
 
   it("is not met when a checker says a fact no longer holds, and records why", async () => {
-    const result = await evaluateConditions([condition], [holdsChecker(false)], NOW);
+    const result = await evaluateConditions([condition], [holdsChecker(false)], NOW, CONTEXT);
     expect(result).toEqual({
       kind: "not-met",
       conditions: [
@@ -69,12 +71,12 @@ describe("evaluateConditions", () => {
 
   it("is unverifiable when no checker matches the signalKey and source", async () => {
     const other: ConditionChecker = { ...holdsChecker(true), source: "paytm" };
-    const result = await evaluateConditions([condition], [other], NOW);
+    const result = await evaluateConditions([condition], [other], NOW, CONTEXT);
     expect(result.kind).toBe("unverifiable");
   });
 
   it("is unverifiable when a checker throws, because it could not read the records", async () => {
-    const result = await evaluateConditions([condition], [throwingChecker], NOW);
+    const result = await evaluateConditions([condition], [throwingChecker], NOW, CONTEXT);
     expect(result.kind).toBe("unverifiable");
   });
 
@@ -88,14 +90,14 @@ describe("evaluateConditions", () => {
       },
     };
     const expired = { ...condition, validUntil: "2026-10-29T05:00:00.000Z" };
-    const result = await evaluateConditions([expired], [watching], NOW);
+    const result = await evaluateConditions([expired], [watching], NOW, CONTEXT);
     expect(result.kind).toBe("not-met");
     expect(asked).toBe(false);
   });
 
   it("reports a definite failure as not met, even when another condition could not be checked", async () => {
     const second: ReleaseCondition = { ...condition, signalKey: "invoice.paid", subject: "inv_9" };
-    const result = await evaluateConditions([condition, second], [holdsChecker(false)], NOW);
+    const result = await evaluateConditions([condition, second], [holdsChecker(false)], NOW, CONTEXT);
     expect(result.kind).toBe("not-met");
   });
 });

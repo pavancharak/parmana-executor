@@ -133,7 +133,11 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     // The release's business conditions (RFC-0023) must still hold in this endpoint's records before
     // anything runs. Read-only, and before the claim, so a release that fails or cannot be checked is
     // not used up. A fact that no longer holds is a known "did not act": success false, conditionsNotMet.
-    const conditions = await evaluateConditions(release.conditions, options.conditionCheckers ?? [], new Date());
+    const conditions = await evaluateConditions(release.conditions, options.conditionCheckers ?? [], new Date(), {
+      parameters: release.parameters,
+      businessTransactionId: release.businessTransactionId,
+      action: release.capability,
+    });
     if (conditions.kind === "unverifiable") {
       return send(res, 422, {
         error: "a release condition could not be verified; nothing ran",

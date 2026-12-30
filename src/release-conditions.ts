@@ -29,13 +29,20 @@ export type ConditionOutcome =
   | { readonly holds: true }
   | { readonly holds: false; readonly reason: string };
 
+/** What the release says about the action, for a checker that needs it (the amount of a refund, for example). */
+export interface ConditionContext {
+  readonly parameters: Readonly<Record<string, unknown>>;
+  readonly businessTransactionId: string;
+  readonly action: string;
+}
+
 export interface ConditionChecker {
   /** The signalKey this checker answers for. */
   readonly signalKey: string;
   /** The source this checker answers for, as parmana-core names it in the condition. */
   readonly source: string;
   /** Reads the vendor's records and says whether the condition still holds. Throwing means "cannot check". */
-  check(condition: ReleaseCondition): Promise<ConditionOutcome>;
+  check(condition: ReleaseCondition, context: ConditionContext): Promise<ConditionOutcome>;
 }
 
 /** One condition as this endpoint checked it. Recorded in the answer, so the evidence is kept. */
@@ -62,6 +69,7 @@ export async function evaluateConditions(
   conditions: readonly ReleaseCondition[] | undefined,
   checkers: readonly ConditionChecker[],
   now: Date,
+  context: ConditionContext,
 ): Promise<ConditionEvaluation> {
   if (conditions === undefined || conditions.length === 0) return { kind: "holds" };
 
@@ -97,7 +105,7 @@ export async function evaluateConditions(
     }
 
     try {
-      const outcome = await checker.check(condition);
+      const outcome = await checker.check(condition, context);
       checked.push(
         outcome.holds
           ? { signalKey: condition.signalKey, source: condition.source, outcome: "holds", atomicity: "check-then-act" }
