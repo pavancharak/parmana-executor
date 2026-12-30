@@ -17,12 +17,22 @@ export function razorpayRefundableConditionChecker(options: {
   readonly source: string;
   readonly fetch?: typeof fetch;
   readonly now?: () => Date;
+  /**
+   * The largest refund, in minor units (paise), that a conditional release may make. A larger
+   * refund is refused as unverifiable before anything runs. Without a cap, no conditional refund runs.
+   */
+  readonly maxAmountMinor: number;
 }): ConditionChecker {
   return {
     signalKey: PAYMENT_REFUNDABLE_CLAIM,
     source: options.source,
     async check(condition: ReleaseCondition, context: ConditionContext) {
       const now = options.now ?? (() => new Date());
+      // Over the cap, or not a whole amount: refused before any read, so the release is not used up.
+      const amount = context.parameters.amount;
+      if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0 || amount > options.maxAmountMinor) {
+        throw new SignalUnavailableError("the refund amount is not a whole positive amount within the conditional refund cap");
+      }
       const issued = now().toISOString();
       const query: SignalQueryMessage = {
         version: 1,
@@ -55,4 +65,13 @@ export function razorpayRefundableConditionChecker(options: {
       throw new SignalUnavailableError("Razorpay's record conflicts; the fact cannot be established");
     },
   };
+}
+
+/** PARMANA_CONDITIONAL_REFUND_MAX_MINOR: a positive whole number of minor units, or unset. Anything else refuses to start. */
+export function parseConditionalRefundCap(raw: string | undefined): number | undefined {
+  if (raw === undefined || raw.trim() === "") return undefined;
+  if (!/^[1-9][0-9]*$/.test(raw.trim())) {
+    throw new Error("PARMANA_CONDITIONAL_REFUND_MAX_MINOR must be a positive whole number of minor units (paise)");
+  }
+  return Number(raw.trim());
 }

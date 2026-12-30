@@ -109,7 +109,14 @@ If a setting is missing, the process exits with a message that names the variabl
 
 Checkers read the vendor's records, which cannot be one transaction with the action on most APIs. Each checker says so, and the answer records every check as `check-then-act`.
 
-One checker is built in: `payment.refundable` for `razorpay:refund`. It is registered only when the Razorpay signal service is configured, because it uses that service's read-only key (`RAZORPAY_CORE_READ_KEY`). Its `source` is `PARMANA_SIGNAL_SOURCE_NAME`, or `razorpay` when that is unset, so the condition's source in parmana-core must match it. Without the signal service, a release with that condition is refused with `422`.
+One checker is built in: `payment.refundable` for `razorpay:refund`. It reads the payment from Razorpay with the read-only key (`RAZORPAY_CORE_READ_KEY`), through the signal service's configuration. It is registered only when both are set:
+
+- the Razorpay signal service is configured, including `RAZORPAY_CORE_READ_KEY`;
+- `PARMANA_CONDITIONAL_REFUND_MAX_MINOR` is set to the largest refund, in paise, that a conditional release may make. It is required. It must be a positive whole number. Without it, no conditional refund runs.
+
+A refund over the cap, or a non-integer amount, is refused with `422` before any read. The checker's `source` is `PARMANA_SIGNAL_SOURCE_NAME`, or `razorpay` when unset, so the condition's source in parmana-core must match it. Without the checker, a release with that condition is refused with `422`.
+
+Owner and approvals: the executor owns this checker. The read-only key was approved for the signal service. Core does not yet emit `payment.refundable` conditions, so no refund reaches the checker until core's policy and emission are in place.
 
 ## 4. Start the MCP server
 
