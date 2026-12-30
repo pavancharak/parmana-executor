@@ -1,5 +1,5 @@
 # Container image for the execution service. It runs the same process as `npm start`.
-# Build: docker build -f docker/Dockerfile -t parmana-connect .
+# Build: docker build -f ci/container/Dockerfile -t parmana-connect .
 # Settings are read from the environment at run time. No secret is baked into the image.
 
 FROM node:24-slim AS build
