@@ -108,14 +108,22 @@ describe("verifyExternalRelease", () => {
     });
   });
 
-  it("refuses a signature that does not name the default key", async () => {
+  it("accepts a release signed under the production key id alias/parmana-prod", async () => {
+    const check = await verifyExternalRelease(
+      signed(release(), privateKey, "alias/parmana-prod"),
+      options(),
+    );
+    expect(check.valid).toBe(true);
+  });
+
+  it("refuses a signature whose key id is not one parmana-core signs with", async () => {
     const check = await verifyExternalRelease(
       signed(release(), privateKey, "other-key"),
       options(),
     );
     expect(check).toEqual({
       valid: false,
-      errors: ["signature.keyId must be default"],
+      errors: ["signature.keyId must be one of default, alias/parmana-prod"],
     });
   });
 
@@ -172,7 +180,9 @@ describe("verifyExternalRelease", () => {
         expiresAt: "2026-10-29T06:01:20.000Z",
       }),
     );
-    expect((await verifyExternalRelease(slightlyAhead, options())).valid).toBe(true);
+    expect((await verifyExternalRelease(slightlyAhead, options())).valid).toBe(
+      true,
+    );
   });
 
   it("refuses a release whose lifetime is longer than 60 seconds", async () => {
@@ -333,5 +343,8 @@ describe("POST /execute with a signed release", () => {
 /** One clock reading, so the window is exactly 60 s and never 60 s plus a millisecond. */
 function releaseWindow(): { issuedAt: string; expiresAt: string } {
   const now = Date.now();
-  return { issuedAt: new Date(now - 30_000).toISOString(), expiresAt: new Date(now + 30_000).toISOString() };
+  return {
+    issuedAt: new Date(now - 30_000).toISOString(),
+    expiresAt: new Date(now + 30_000).toISOString(),
+  };
 }

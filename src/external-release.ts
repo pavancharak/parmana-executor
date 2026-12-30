@@ -15,8 +15,16 @@ import type { NonceStore } from "@parmana/envelope-verifier";
  * parmana-core, which is the reference implementation.
  */
 
-/** Key id parmana-core signs releases with. Its public key is the one this service trusts. */
-export const RELEASE_KEY_ID = "default";
+/**
+ * Key ids parmana-core signs releases with. The signature is still checked against the one
+ * public key this service is configured with (PARMANA_PUBLIC_KEY), so a keyId only names
+ * which signing key core used; it does not select a trust root. Production core signs with
+ * alias/parmana-prod (PARMANA_SIGNING_KEY_ID); "default" is kept for releases signed before that.
+ */
+export const RELEASE_KEY_IDS: readonly string[] = [
+  "default",
+  "alias/parmana-prod",
+];
 
 /**
  * Above this many bytes, parmana-core signs a release as a SHA-512 commitment
@@ -24,7 +32,10 @@ export const RELEASE_KEY_ID = "default";
  * ADR-0010). The limit and the prefix must match parmana-core exactly.
  */
 const KMS_RAW_MESSAGE_LIMIT_BYTES = 4096;
-const COMMITMENT_PREFIX = Buffer.from("PARMANA-ED25519-LARGE-MESSAGE-V1\0", "utf8");
+const COMMITMENT_PREFIX = Buffer.from(
+  "PARMANA-ED25519-LARGE-MESSAGE-V1\0",
+  "utf8",
+);
 
 /** How far the clock may be behind before an expired release is refused, in milliseconds. */
 const CLOCK_SKEW_MS = 30_000;
@@ -99,8 +110,8 @@ export async function checkExternalRelease(
   if (signature.algorithm !== "ed25519") {
     errors.push("signature.algorithm must be ed25519");
   }
-  if (signature.keyId !== RELEASE_KEY_ID) {
-    errors.push(`signature.keyId must be ${RELEASE_KEY_ID}`);
+  if (!RELEASE_KEY_IDS.includes(signature.keyId)) {
+    errors.push(`signature.keyId must be one of ${RELEASE_KEY_IDS.join(", ")}`);
   }
   if (typeof signature.value !== "string") {
     errors.push("signature.value must be a string");
@@ -194,7 +205,10 @@ function signatureVerifies(
     // A commitment is accepted only above the limit, so it cannot stand in
     // for a signature over a small message. parmana-core does the same.
     if (bytes.length <= KMS_RAW_MESSAGE_LIMIT_BYTES) return false;
-    const commitment = Buffer.concat([COMMITMENT_PREFIX, createHash("sha512").update(bytes).digest()]);
+    const commitment = Buffer.concat([
+      COMMITMENT_PREFIX,
+      createHash("sha512").update(bytes).digest(),
+    ]);
     return verify(null, commitment, publicKey, signature);
   } catch {
     return false;
