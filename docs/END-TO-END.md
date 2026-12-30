@@ -101,7 +101,13 @@ If a setting is missing, the process exits with a message that names the variabl
 
 **Running more than one instance.** Each instance must point at the same `PARMANA_DATABASE_URL`. With `PARMANA_NONCE_STORE=memory`, replay protection is per process, and that setting is for local development only. In release-only mode (the default) the executor refuses the memory store at startup unless `PARMANA_ALLOW_MEMORY_LEDGER=true` is set, because the release ledger would not survive a restart or a second instance.
 
-**Releases with conditions.** parmana-core sends a release's business conditions when the approved action depends on facts (RFC-0023). This endpoint cannot check those facts yet, so it refuses such a release with `422`, runs nothing, and does not use up the `businessTransactionId`. Core records the refusal as an unknown outcome, so an operator must check the business system before resending.
+**Releases with conditions.** parmana-core sends a release's business conditions when the approved action depends on facts (RFC-0023). Before anything runs, the endpoint checks each condition against its own records, through a checker registered for that `signalKey` and `source` (`conditionCheckers` in the execution service). The outcomes:
+
+- every condition holds: the action runs;
+- a condition no longer holds, or its `validUntil` has passed: nothing runs, and the answer is `200` with `success: false` and `conditionsNotMet: true`. Core records this as a known "did not act";
+- no checker is registered for a condition, or the checker cannot read the records: nothing runs, and the answer is `422`. The `businessTransactionId` is not used up, so the release can be sent again once it can be checked. Core records a `422` as an unknown outcome, so an operator checks the business system first.
+
+Checkers read the vendor's records, which cannot be one transaction with the action on most APIs. Each checker says so, and the answer records every check as `check-then-act`.
 
 ## 4. Start the MCP server
 

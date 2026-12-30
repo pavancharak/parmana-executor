@@ -3,6 +3,8 @@ import { createHash, verify, type KeyObject } from "node:crypto";
 import { ReleaseSigningKeyIds } from "@parmana/shared";
 import { CanonicalSerializer } from "@parmana/crypto";
 
+import type { ReleaseCondition } from "./release-conditions.js";
+
 /**
  * parmana-core's external connector protocol (docs/adr/ADR-0013-Generic-External-Connector.md).
  *
@@ -49,7 +51,7 @@ export interface ExternalRelease {
   readonly approvedBy: readonly unknown[];
   readonly issuedAt: string;
   readonly expiresAt: string;
-  readonly conditions?: readonly unknown[];
+  readonly conditions?: readonly ReleaseCondition[];
 }
 
 export interface SignedExternalRelease {
