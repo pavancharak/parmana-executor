@@ -84,6 +84,14 @@ export function loadServiceConfig(
   if (releaseOnly && releaseAudience === undefined) {
     throw new ConfigError("PARMANA_RELEASE_ONLY=true requires PARMANA_RELEASE_AUDIENCE, or every request would be refused");
   }
+  // The release ledger shares the nonce store's setting. The memory store keeps it in one
+  // process, so a release signed once could run again after a restart or on a second instance.
+  // It is allowed only for local development, by an explicit opt-in, as PARMANA_ALLOW_UNPINNED_KEY is.
+  if (releaseOnly && nonceStore === "memory" && env.PARMANA_ALLOW_MEMORY_LEDGER !== "true") {
+    throw new ConfigError(
+      "PARMANA_NONCE_STORE=memory is refused in release-only mode, because a release could run again after a restart or on a second instance. Use postgres. Local development only: PARMANA_ALLOW_MEMORY_LEDGER=true",
+    );
+  }
 
   // Optional pins. When set, startup stops unless the running key and audience match them exactly.
   const expectedFingerprint = env.PARMANA_EXPECTED_KEY_FINGERPRINT;

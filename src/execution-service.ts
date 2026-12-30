@@ -119,6 +119,16 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     }
 
     const { release } = check;
+    // parmana-core sends a release's business conditions (RFC-0023) and expects the endpoint to
+    // confirm they still hold before it acts. This endpoint has no way to check them, so it
+    // refuses the release rather than act on facts it cannot see. Refused before the claim, so
+    // the id is not used up. Nothing runs.
+    if (release.conditions !== undefined && release.conditions.length > 0) {
+      return send(res, 422, {
+        error: "release carries conditions this endpoint cannot verify; nothing ran",
+        businessTransactionId: release.businessTransactionId,
+      });
+    }
     // Checked before the claim, so a refused release is not used up and can run after a reset.
     if (await isKillSwitchEngaged(killSwitch)) {
       return send(res, 503, { error: "kill switch is engaged; no release runs" });

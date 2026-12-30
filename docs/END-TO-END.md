@@ -99,7 +99,9 @@ If a setting is missing, the process exits with a message that names the variabl
 
 **Connecting Parmana to the service.** Configure parmana-core's execution system as an HTTP execution system whose base URL is the service's address. Its requests carry the bearer token in an `Authorization` header. The service accepts `POST /execute`, and answers `GET /health` with `{"status":"UP"}`.
 
-**Running more than one instance.** Each instance must point at the same `PARMANA_DATABASE_URL`. With `PARMANA_NONCE_STORE=memory`, replay protection is per process, and that setting is for local development only.
+**Running more than one instance.** Each instance must point at the same `PARMANA_DATABASE_URL`. With `PARMANA_NONCE_STORE=memory`, replay protection is per process, and that setting is for local development only. In release-only mode (the default) the executor refuses the memory store at startup unless `PARMANA_ALLOW_MEMORY_LEDGER=true` is set, because the release ledger would not survive a restart or a second instance.
+
+**Releases with conditions.** parmana-core sends a release's business conditions when the approved action depends on facts (RFC-0023). This endpoint cannot check those facts yet, so it refuses such a release with `422`, runs nothing, and does not use up the `businessTransactionId`. Core records the refusal as an unknown outcome, so an operator must check the business system before resending.
 
 ## 4. Start the MCP server
 
@@ -226,6 +228,7 @@ On 2026-10-28 step 2 reached the release, but the sandbox could not record the o
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The service exits at startup, naming a variable | That variable is missing or invalid. Set it; the message does not show values.                              |
 | `PARMANA_DATABASE_URL is required`              | The default store is Postgres. Set the URL, or set `PARMANA_NONCE_STORE=memory` for local development only. |
+| `PARMANA_NONCE_STORE=memory is refused in release-only mode` | Use Postgres. For local development only, set `PARMANA_ALLOW_MEMORY_LEDGER=true`. |
 | `policy lookup returned HTTP 4xx`               | The key may not invoke this capability, or the URL is wrong.                                                |
 | `Refused by policy` on every call               | The policy needs a signal the call does not supply. Pass it in `signals`.                                   |
 | Tests run against a stale copy of a dependency  | Delete `node_modules` and run `npm ci` again.                                                               |

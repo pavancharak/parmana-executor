@@ -32,7 +32,7 @@ function env(overrides: Record<string, string | undefined> = {}): Record<string,
     PARMANA_PUBLIC_KEY_FILE: "/keys/parmana.pem",
     PARMANA_CONNECTOR_MANIFEST: "/manifest.json",
     EXAMPLE_TOKEN: "upstream-value",
-    PARMANA_NONCE_STORE: "memory",
+    PARMANA_NONCE_STORE: "postgres", PARMANA_DATABASE_URL: "postgres://parmana:test@127.0.0.1:1/parmana",
     PARMANA_RELEASE_AUDIENCE: AUDIENCE,
     PARMANA_EXPECTED_KEY_FINGERPRINT: PINNED,
     ...overrides,
@@ -70,6 +70,17 @@ describe("startup pins", () => {
 
   it("refuses to start when the audience differs from the pinned audience by one character", () => {
     expect(() => loadServiceConfig(env({ PARMANA_EXPECTED_AUDIENCE: AUDIENCE + "/" }), readers)).toThrow(/PARMANA_RELEASE_AUDIENCE does not match/);
+  });
+
+  it("refuses the memory nonce store in release-only mode, because the release ledger would not survive a restart or a second instance", () => {
+    const memory = env({ PARMANA_NONCE_STORE: "memory", PARMANA_DATABASE_URL: undefined });
+    expect(() => loadServiceConfig(memory, readers)).toThrow(/PARMANA_NONCE_STORE=memory is refused in release-only mode/);
+  });
+
+  it("allows the memory nonce store only with the local-development opt-in, or with release-only off", () => {
+    const memory = { PARMANA_NONCE_STORE: "memory", PARMANA_DATABASE_URL: undefined };
+    expect(() => loadServiceConfig(env({ ...memory, PARMANA_ALLOW_MEMORY_LEDGER: "true" }), readers)).not.toThrow();
+    expect(() => loadServiceConfig(env({ ...memory, PARMANA_RELEASE_ONLY: "false" }), readers)).not.toThrow();
   });
 
   it("loads a bare-origin audience in the form parmana-core sends (its URL.href), so releases are not refused", () => {

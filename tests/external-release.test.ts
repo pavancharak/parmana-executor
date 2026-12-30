@@ -284,7 +284,39 @@ describe("POST /execute with a signed release", () => {
     };
   }
 
+  it("refuses a release that carries conditions, runs nothing, and leaves its id unclaimed", async () => {
+    const before = calls.length;
+    const id = "dddddddd-eeee-4fff-8000-111111111111";
+    const conditional = signed(
+      release({
+        businessTransactionId: id,
+        ...releaseWindow(),
+        conditions: [
+          {
+            signalKey: "payment.captured",
+            source: "razorpay",
+            claim: "captured",
+            subject: "pay_1",
+            value: true,
+            validUntil: releaseWindow().expiresAt,
+          },
+        ],
+      }),
+    );
+
+    const refused = await post(conditional);
+    expect(refused.status).toBe(422);
+    expect(refused.json).toMatchObject({ businessTransactionId: id });
+    expect(calls).toHaveLength(before);
+
+    // The refusal did not claim the id, so the same id without conditions still runs once.
+    const plain = signed(release({ businessTransactionId: id, ...releaseWindow() }));
+    expect((await post(plain)).status).toBe(200);
+    expect(calls).toHaveLength(before + 1);
+  });
+
   it("runs the connector and answers in parmana-core's result shape, without a bearer token", async () => {
+    const before = calls.length;
     const body = signed(
       release({
         businessTransactionId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
@@ -301,7 +333,7 @@ describe("POST /execute with a signed release", () => {
       success: true,
       result: { status: 200, body: { args: {} } },
     });
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(before + 1);
   });
 
   it("runs a release signed under the production key id alias/parmana-prod, as parmana-core signs it", async () => {
