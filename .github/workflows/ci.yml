@@ -57,6 +57,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build as Vercel builds it (production install, no devDependencies)
+        run: |
+          rm -rf node_modules dist
+          NODE_ENV=production npm ci --omit=dev
+          npm run build
+          npm ci
+
       - name: Typecheck
         run: npm run typecheck
 
