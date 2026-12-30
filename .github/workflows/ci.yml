@@ -98,4 +98,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the image
-        run: docker build -t parmana-connect:ci .
+        run: docker build -f docker/Dockerfile -t parmana-connect:ci .
