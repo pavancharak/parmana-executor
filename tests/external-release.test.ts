@@ -322,6 +322,27 @@ describe("POST /execute with a signed release", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("runs a release signed under the production key id alias/parmana-prod, as parmana-core signs it", async () => {
+    const before = calls.length;
+    const body = signed(
+      release({
+        businessTransactionId: "cccccccc-dddd-4eee-8fff-000000000000",
+        ...releaseWindow(),
+      }),
+      privateKey,
+      "alias/parmana-prod",
+    );
+
+    const { status, json } = await post(body);
+
+    expect(status).toBe(200);
+    expect(json).toMatchObject({
+      businessTransactionId: "cccccccc-dddd-4eee-8fff-000000000000",
+      success: true,
+    });
+    expect(calls).toHaveLength(before + 1);
+  });
+
   it("answers a second run of the same release with the first answer, and does not call the connector again", async () => {
     const body = signed(
       release({
