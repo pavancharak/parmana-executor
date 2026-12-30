@@ -2,7 +2,6 @@ import { createHash, verify, type KeyObject } from "node:crypto";
 
 import { ReleaseSigningKeyIds } from "@parmana/shared";
 import { CanonicalSerializer } from "@parmana/crypto";
-import type { NonceStore } from "@parmana/envelope-verifier";
 
 /**
  * parmana-core's external connector protocol (docs/adr/ADR-0013-Generic-External-Connector.md).
@@ -73,7 +72,6 @@ export interface ExternalReleaseOptions {
   /** The capabilities this endpoint serves. A release for any other is refused. */
   readonly capabilities: readonly string[];
   readonly now: Date;
-  readonly nonceStore: NonceStore;
 }
 
 /** True when the body has the shape of a signed release. Says nothing about its validity. */
@@ -84,15 +82,14 @@ export function isSignedExternalRelease(
 }
 
 /**
- * Checks a signed release without recording it as executed. Every check except
- * replay: shape, signature, capability, audience and expiry. The caller decides
- * what to do with a release that passes, for example whether it has already
- * been answered. Use this before reading any stored answer, so that only a
- * genuine release can receive one.
+ * Checks a signed release: shape, signature, capability, audience and expiry.
+ * It does not record the release as used. Replay is decided by the ReleaseLedger
+ * in execution-service, which gives a repeat the first answer. Call this before
+ * reading any stored answer, so that only a genuine release can receive one.
  */
 export async function checkExternalRelease(
   body: SignedExternalRelease,
-  options: Omit<ExternalReleaseOptions, "nonceStore">,
+  options: ExternalReleaseOptions,
 ): Promise<ExternalReleaseCheck> {
   const { release, signature } = body;
   const errors = shapeErrors(release);
@@ -157,32 +154,6 @@ export async function checkExternalRelease(
   }
 
   return { valid: true, release };
-}
-
-/**
- * Verifies a signed release and records its businessTransactionId as used.
- * Returns the release only when every check passes, and the replay record is
- * written last, so a release that fails another check does not use up its id.
- */
-export async function verifyExternalRelease(
-  body: SignedExternalRelease,
-  options: ExternalReleaseOptions,
-): Promise<ExternalReleaseCheck> {
-  const check = await checkExternalRelease(body, options);
-  if (!check.valid) return check;
-
-  const fresh = await options.nonceStore.checkAndRecord(
-    `release:${check.release.businessTransactionId}`,
-    check.release.expiresAt,
-  );
-  if (!fresh) {
-    return {
-      valid: false,
-      errors: ["this businessTransactionId was already executed"],
-    };
-  }
-
-  return check;
 }
 
 function signatureVerifies(

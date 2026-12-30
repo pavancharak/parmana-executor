@@ -106,7 +106,7 @@ export function loadServiceConfig(
     if (releaseAudience === undefined) {
       throw new ConfigError("PARMANA_EXPECTED_AUDIENCE is set, but PARMANA_RELEASE_AUDIENCE is not");
     }
-    if (releaseAudience !== expectedAudience) {
+    if (releaseAudience !== optionalHttpsUrl(env, "PARMANA_EXPECTED_AUDIENCE")) {
       throw new ConfigError("PARMANA_RELEASE_AUDIENCE does not match PARMANA_EXPECTED_AUDIENCE");
     }
   }
@@ -206,5 +206,7 @@ function optionalHttpsUrl(env: NodeJS.ProcessEnv, name: string): string | undefi
   if (url.protocol !== "https:") {
     throw new ConfigError(`${name} must use https://.`);
   }
-  return value;
+  // parmana-core sends audience as the WHATWG-normalized URL (its `URL.href`), so a bare
+  // origin gets a trailing slash there. Compare in the same form, or every release is refused.
+  return url.href;
 }

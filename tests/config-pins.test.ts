@@ -72,6 +72,21 @@ describe("startup pins", () => {
     expect(() => loadServiceConfig(env({ PARMANA_EXPECTED_AUDIENCE: AUDIENCE + "/" }), readers)).toThrow(/PARMANA_RELEASE_AUDIENCE does not match/);
   });
 
+  it("loads a bare-origin audience in the form parmana-core sends (its URL.href), so releases are not refused", () => {
+    const config = loadServiceConfig(env({ PARMANA_RELEASE_AUDIENCE: "https://service.example.com" }), readers);
+    expect(config.releaseAudience).toBe("https://service.example.com/");
+    expect(config.releaseAudience).toBe(new URL("https://service.example.com").href);
+  });
+
+  it("matches a bare-origin pin against the same origin, in either spelling", () => {
+    expect(() =>
+      loadServiceConfig(env({ PARMANA_RELEASE_AUDIENCE: "https://service.example.com", PARMANA_EXPECTED_AUDIENCE: "https://service.example.com/" }), readers),
+    ).not.toThrow();
+    expect(() =>
+      loadServiceConfig(env({ PARMANA_RELEASE_AUDIENCE: "https://service.example.com/", PARMANA_EXPECTED_AUDIENCE: "https://service.example.com" }), readers),
+    ).not.toThrow();
+  });
+
   it("refuses to start when an audience is pinned but none is set", () => {
     expect(() => loadServiceConfig(env({ PARMANA_RELEASE_AUDIENCE: undefined, PARMANA_EXPECTED_AUDIENCE: AUDIENCE, PARMANA_RELEASE_ONLY: "false" }), readers)).toThrow(/PARMANA_RELEASE_AUDIENCE is not/);
   });
