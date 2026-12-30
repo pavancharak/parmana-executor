@@ -13,6 +13,10 @@ export interface CredentialHandle {
 export interface ConnectorRequest {
   readonly capability: string;
   readonly parameters: Readonly<Record<string, unknown>>;
+  /** The action's target, when the caller has one. The generic connector does not use it. */
+  readonly target?: string;
+  /** Parmana's businessTransactionId. Vendor modules that must act once use it as a receipt. */
+  readonly businessTransactionId?: string;
 }
 
 export interface ConnectorExecutionContext {

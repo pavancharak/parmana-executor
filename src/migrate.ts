@@ -2,6 +2,7 @@ import { Pool } from "pg";
 
 import { CREATE_RELEASE_LEDGER_SQL } from "./release-ledger.js";
 import { CREATE_NONCE_TABLE_SQL } from "./postgres-nonce-store.js";
+import { CREATE_KILL_SWITCH_SQL } from "./kill-switch.js";
 
 /**
  * Creates the tables the service needs. Run it once before the first start, and
@@ -16,6 +17,7 @@ async function main(): Promise<void> {
   try {
     await pool.query(CREATE_NONCE_TABLE_SQL);
     await pool.query(CREATE_RELEASE_LEDGER_SQL);
+    await pool.query(CREATE_KILL_SWITCH_SQL);
     console.log("migration applied");
   } finally {
     await pool.end();

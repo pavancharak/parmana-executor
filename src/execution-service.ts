@@ -6,6 +6,7 @@ import { EnvelopeVerifier, MemoryNonceStore, type NonceStore } from "@parmana/en
 import { toExecutableContent, type SignedExecutionAuthorization } from "@parmana/shared";
 
 import { ConnectorError, type GenericConnector } from "./connector.js";
+import { isKillSwitchEngaged, type KillSwitch, MemoryKillSwitch } from "./kill-switch.js";
 import {
   checkExternalRelease,
   isSignedExternalRelease,
@@ -34,6 +35,11 @@ export interface ExecutionServiceOptions {
   readonly connector: GenericConnector;
   /** Returns the connector's secret value. It is read per request and never logged. */
   readonly resolveCredential: () => string;
+  /**
+   * Optional. The credential for one capability's vendor, so each vendor can use its own
+   * variable. When given, it is used instead of resolveCredential and credentialId.
+   */
+  readonly resolveCredentialFor?: (capability: string) => { readonly credentialId: string; readonly value: string };
   /** Name of the credential reference, for error messages and the credential handle. */
   readonly credentialId: string;
   readonly timeoutMs?: number;
@@ -58,6 +64,14 @@ export interface ExecutionServiceOptions {
    * which protects one instance only.
    */
   readonly releaseLedger?: ReleaseLedger | undefined;
+  /**
+   * The operator kill switch, read before every release runs. While engaged, no new release
+   * runs, and a state that cannot be read counts as engaged. Defaults to not engaged, which
+   * suits tests and the memory store only.
+   */
+  readonly killSwitch?: KillSwitch | undefined;
+  /** Optional. Serves POST /signal for a vendor's business signal, such as Razorpay's refundable check. */
+  readonly signal?: ((req: IncomingMessage, res: ServerResponse) => void) | undefined;
 }
 
 const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
@@ -80,6 +94,12 @@ export function createExecutionService(options: ExecutionServiceOptions) {
   const expectedAuthorization = Buffer.from(`Bearer ${options.bearerToken}`);
 
   const releaseLedger = options.releaseLedger ?? new MemoryReleaseLedger();
+  const killSwitch = options.killSwitch ?? new MemoryKillSwitch();
+
+  const credentialFor = (capability: string) =>
+    options.resolveCredentialFor !== undefined
+      ? options.resolveCredentialFor(capability)
+      : { credentialId: options.credentialId, value: options.resolveCredential() };
 
   const handleExternalRelease = async (body: SignedExternalRelease, res: ServerResponse): Promise<void> => {
     if (options.releaseAudience === undefined) {
@@ -99,6 +119,10 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     }
 
     const { release } = check;
+    // Checked before the claim, so a refused release is not used up and can run after a reset.
+    if (await isKillSwitchEngaged(killSwitch)) {
+      return send(res, 503, { error: "kill switch is engaged; no release runs" });
+    }
     const claim = await releaseLedger.claim(release.businessTransactionId, release.expiresAt);
     if (!claim.claimed) {
       // A repeat gets the first answer. Nothing runs again.
@@ -122,12 +146,16 @@ export function createExecutionService(options: ExecutionServiceOptions) {
 
     try {
       const response = await options.connector.execute(
-        { capability: release.capability, parameters: release.parameters as Record<string, unknown> },
+        {
+          capability: release.capability,
+          parameters: release.parameters as Record<string, unknown>,
+          target: release.target,
+          businessTransactionId: release.businessTransactionId,
+        },
         {
           credential: {
             providerId: "execution-service",
-            credentialId: options.credentialId,
-            value: options.resolveCredential(),
+            ...credentialFor(release.capability),
           },
           timeoutMs: options.timeoutMs ?? 10_000,
         },
@@ -158,6 +186,12 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     // Reports that the process is up. It reads no settings and checks nothing upstream.
     if (req.method === "GET" && req.url === "/health") {
       return send(res, 200, { status: "UP" });
+    }
+    if (req.url === "/signal") {
+      if (options.signal === undefined) {
+        return send(res, 503, { error: "signal is not configured on this service" });
+      }
+      return options.signal(req, res);
     }
     if (req.method !== "POST" || req.url !== "/execute") {
       return send(res, 404, { error: "not found" });
@@ -219,6 +253,11 @@ export function createExecutionService(options: ExecutionServiceOptions) {
       return send(res, 403, { error: "authorization does not cover this action" });
     }
 
+    // Checked before the nonce is consumed, so a refused request does not use up its authorization.
+    if (await isKillSwitchEngaged(killSwitch)) {
+      return send(res, 503, { error: "kill switch is engaged; no release runs" });
+    }
+
     // Consume the nonce last. Every side-effect-free check has passed, so this
     // is the first and only use of the authorization.
     const nonceUnseen = await verifier.consumeNonce(request.authorization);
@@ -248,12 +287,16 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     let answerBody: Record<string, unknown>;
     try {
       const response = await options.connector.execute(
-        { capability: request.action, parameters: request.parameters },
+        {
+          capability: request.action,
+          parameters: request.parameters,
+          target: request.target,
+          businessTransactionId: request.businessTransactionId,
+        },
         {
           credential: {
             providerId: "execution-service",
-            credentialId: options.credentialId,
-            value: options.resolveCredential(),
+            ...credentialFor(request.action),
           },
           timeoutMs: options.timeoutMs ?? 10_000,
         },
