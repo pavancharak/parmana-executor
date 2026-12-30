@@ -53,22 +53,27 @@ If the runtime role can't read a table, the executor fails closed: the kill swit
 
 ## Step 1: create the Vercel project
 
-In the Vercel dashboard, choose **Add New → Project**, import `pavancharak/parmana-executor`, and keep the defaults. The build command is `npm run build`. Do not add a framework preset.
+In the Vercel dashboard, choose **Add New → Project**, import `pavancharak/parmana-executor`, and keep the defaults, with two changes:
+
+- **Framework Preset: Other.** Do not leave it as Container or any other preset. With Container, Vercel treats the repository as a container service, and the deploy fails with `Container service must specify an entrypoint`. This is the setting that caused the 30 December 2026 outage (see the executor incident record).
+- **Git: connected** (`vercel git connect`). Every merge to `main` then deploys to production, so merge only when the change is ready to go live.
+
+The build command is `npm run build`. The build must pass on a production install (`NODE_ENV=production npm ci --omit=dev`), because Vercel installs production dependencies only. CI checks this on every pull request.
 
 ## Step 2: set the environment variables
 
 Set these in the project's Production environment. The names are exact.
 
-| Name | Value | Secret? |
-| --- | --- | --- |
-| `PARMANA_PUBLIC_KEY` | The PEM public key core signs releases with | No |
-| `PARMANA_EXPECTED_KEY_FINGERPRINT` | The fingerprint that matches that key | No |
-| `PARMANA_RELEASE_AUDIENCE` | This deployment's URL, exactly as core registers it | No |
-| `PARMANA_CONNECTOR_MANIFEST_JSON` | The contents of `manifests/razorpay.json` | No |
-| `PARMANA_RELEASE_ONLY` | `true` | No |
-| `PARMANA_DATABASE_URL` | The runtime role's connection string | **Yes** |
-| `PARMANA_SERVICE_BEARER_TOKEN` | A random value you generate | **Yes** |
-| `RAZORPAY_AUTHORIZATION` | `Basic <base64 of key_id:key_secret>`, built on your machine at a `Read-Host` prompt | **Yes** |
+| Name                               | Value                                                                                | Secret? |
+| ---------------------------------- | ------------------------------------------------------------------------------------ | ------- |
+| `PARMANA_PUBLIC_KEY`               | The PEM public key core signs releases with                                          | No      |
+| `PARMANA_EXPECTED_KEY_FINGERPRINT` | The fingerprint that matches that key                                                | No      |
+| `PARMANA_RELEASE_AUDIENCE`         | This deployment's URL, exactly as core registers it                                  | No      |
+| `PARMANA_CONNECTOR_MANIFEST_JSON`  | The contents of `manifests/razorpay.json`                                            | No      |
+| `PARMANA_RELEASE_ONLY`             | `true`                                                                               | No      |
+| `PARMANA_DATABASE_URL`             | The runtime role's connection string                                                 | **Yes** |
+| `PARMANA_SERVICE_BEARER_TOKEN`     | A random value you generate                                                          | **Yes** |
+| `RAZORPAY_AUTHORIZATION`           | `Basic <base64 of key_id:key_secret>`, built on your machine at a `Read-Host` prompt | **Yes** |
 
 Do not set `PARMANA_ALLOW_UNPINNED_KEY`. Do not set `PARMANA_NONCE_STORE`, so the default (`postgres`) applies.
 
@@ -76,12 +81,12 @@ Do not set `PARMANA_ALLOW_UNPINNED_KEY`. Do not set `PARMANA_NONCE_STORE`, so th
 
 The signal answers whether a payment is refundable. Set these in the same Production environment. Names only; values are entered at a prompt, never in chat.
 
-| Name | Value | Secret? |
-| --- | --- | --- |
-| `PARMANA_SIGNAL_AUDIENCE` | The https URL core queries, exactly as core registers it | No |
-| `PARMANA_SIGNAL_PARMANA_PUBLIC_KEY_PEM` | Core's public key, which signs each query | No |
-| `PARMANA_SIGNAL_SIGNING_KEY_PEM` | The executor's own Ed25519 private key, which signs each answer | **Yes** |
-| `RAZORPAY_CORE_READ_KEY` | A read-only Razorpay test key, `rzp_test_...:secret`. Not the refund key | **Yes** |
+| Name                                    | Value                                                                    | Secret? |
+| --------------------------------------- | ------------------------------------------------------------------------ | ------- |
+| `PARMANA_SIGNAL_AUDIENCE`               | The https URL core queries, exactly as core registers it                 | No      |
+| `PARMANA_SIGNAL_PARMANA_PUBLIC_KEY_PEM` | Core's public key, which signs each query                                | No      |
+| `PARMANA_SIGNAL_SIGNING_KEY_PEM`        | The executor's own Ed25519 private key, which signs each answer          | **Yes** |
+| `RAZORPAY_CORE_READ_KEY`                | A read-only Razorpay test key, `rzp_test_...:secret`. Not the refund key | **Yes** |
 
 Create the answer key on your machine. Keep the private key out of chat and out of files in the repository. Core must be given the matching public key before it trusts an answer.
 
