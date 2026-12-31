@@ -21,11 +21,11 @@ jobs:
 
       - name: Health and refusal checks
         env:
-          BASE: ${{ github.event.deployment_status.environment_url }}
+          BASE: ${{ github.event.deployment_status.environment_url || vars.PRODUCTION_URL }}
         run: |
           set -euo pipefail
           if [ -z "$BASE" ]; then
-            echo "No environment URL on the deployment status."
+            echo "No environment URL on the deployment status, and no PRODUCTION_URL variable."
             exit 1
           fi
           check() {
