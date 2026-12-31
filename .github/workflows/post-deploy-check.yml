@@ -1,0 +1,41 @@
+name: Production smoke check
+
+# Runs when Vercel reports a deployment status. It checks the production deployment
+# answers the way the runbook says, and fails loudly if it does not. It cannot stop a
+# deploy that is already live; that needs a deployment gate (see REL-6 in core's
+# docs/assurance/OPEN_ITEMS.md). It fails the run so the problem is seen at once.
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment == 'Production'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Give the alias a moment to switch
+        run: sleep 30
+
+      - name: Health and refusal checks
+        env:
+          BASE: ${{ github.event.deployment_status.environment_url }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE" ]; then
+            echo "No environment URL on the deployment status."
+            exit 1
+          fi
+          check() {
+            local want="$1" method="$2" path="$3" body="$4" code
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -X "$method" \
+              -H 'Content-Type: application/json' -d "$body" "$BASE$path")
+            echo "$method $path -> $code (want $want)"
+            [ "$code" = "$want" ] || exit 1
+          }
+          check 200 GET /health ''
+          check 403 POST /execute '{}'
+          check 405 GET /signal ''
+          check 403 POST /signal '{}'

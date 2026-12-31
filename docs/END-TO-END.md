@@ -99,7 +99,24 @@ If a setting is missing, the process exits with a message that names the variabl
 
 **Connecting Parmana to the service.** Configure parmana-core's execution system as an HTTP execution system whose base URL is the service's address. Its requests carry the bearer token in an `Authorization` header. The service accepts `POST /execute`, and answers `GET /health` with `{"status":"UP"}`.
 
-**Running more than one instance.** Each instance must point at the same `PARMANA_DATABASE_URL`. With `PARMANA_NONCE_STORE=memory`, replay protection is per process, and that setting is for local development only.
+**Running more than one instance.** Each instance must point at the same `PARMANA_DATABASE_URL`. With `PARMANA_NONCE_STORE=memory`, replay protection is per process, and that setting is for local development only. In release-only mode (the default) the executor refuses the memory store at startup unless `PARMANA_ALLOW_MEMORY_LEDGER=true` is set, because the release ledger would not survive a restart or a second instance.
+
+**Releases with conditions.** parmana-core sends a release's business conditions when the approved action depends on facts (RFC-0023). Before anything runs, the endpoint checks each condition against its own records, through a checker registered for that `signalKey` and `source` (`conditionCheckers` in the execution service). The outcomes:
+
+- every condition holds: the action runs;
+- a condition no longer holds, or its `validUntil` has passed: nothing runs, and the answer is `200` with `success: false` and `conditionsNotMet: true`. Core records this as a known "did not act";
+- no checker is registered for a condition, or the checker cannot read the records: nothing runs, and the answer is `422`. The `businessTransactionId` is not used up, so the release can be sent again once it can be checked. Core records a `422` as an unknown outcome, so an operator checks the business system first.
+
+Checkers read the vendor's records, which cannot be one transaction with the action on most APIs. Each checker says so, and the answer records every check as `check-then-act`.
+
+One checker is built in: `payment.refundable` for `razorpay:refund`. It reads the payment from Razorpay with the read-only key (`RAZORPAY_CORE_READ_KEY`), through the signal service's configuration. It is registered only when both are set:
+
+- the Razorpay signal service is configured, including `RAZORPAY_CORE_READ_KEY`;
+- `PARMANA_CONDITIONAL_REFUND_MAX_MINOR` is set to the largest refund, in paise, that a conditional release may make. It is required. It must be a positive whole number. Without it, no conditional refund runs.
+
+A refund over the cap, or a non-integer amount, is refused with `422` before any read. The checker's `source` is `PARMANA_SIGNAL_SOURCE_NAME`, or `razorpay` when unset, so the condition's source in parmana-core must match it. Without the checker, a release with that condition is refused with `422`.
+
+Owner and approvals: the executor owns this checker. The read-only key was approved for the signal service. Core does not yet emit `payment.refundable` conditions, so no refund reaches the checker until core's policy and emission are in place.
 
 ## 4. Start the MCP server
 
@@ -226,6 +243,7 @@ On 2026-10-28 step 2 reached the release, but the sandbox could not record the o
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The service exits at startup, naming a variable | That variable is missing or invalid. Set it; the message does not show values.                              |
 | `PARMANA_DATABASE_URL is required`              | The default store is Postgres. Set the URL, or set `PARMANA_NONCE_STORE=memory` for local development only. |
+| `PARMANA_NONCE_STORE=memory is refused in release-only mode` | Use Postgres. For local development only, set `PARMANA_ALLOW_MEMORY_LEDGER=true`. |
 | `policy lookup returned HTTP 4xx`               | The key may not invoke this capability, or the URL is wrong.                                                |
 | `Refused by policy` on every call               | The policy needs a signal the call does not supply. Pass it in `signals`.                                   |
 | Tests run against a stale copy of a dependency  | Delete `node_modules` and run `npm ci` again.                                                               |
