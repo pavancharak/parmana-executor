@@ -14,7 +14,7 @@ import { ConfigError, loadServiceConfig } from "../src/config.js";
 import { fingerprintOf } from "../src/fingerprint.js";
 import { createGenericConnector } from "../src/connector.js";
 import { createExecutionService } from "../src/execution-service.js";
-import type { ExternalRelease, SignedExternalRelease } from "../src/external-release.js";
+import type { ExternalRelease, SignedExternalRelease } from "@parmana/envelope-verifier";
 
 process.env.PARMANA_POLICY_DIR ??= mkdtempSync(join(tmpdir(), "parmana-policies-"));
 

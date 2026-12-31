@@ -14,7 +14,7 @@ import {
   checkExternalRelease,
   type ExternalRelease,
   type SignedExternalRelease,
-} from "../src/external-release.js";
+} from "@parmana/envelope-verifier";
 
 // A release is signed the way parmana-core signs one: Ed25519 over the
 // canonical serialization of the release object, base64 in signature.value.

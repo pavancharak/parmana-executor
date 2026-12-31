@@ -12,9 +12,9 @@ import {
   isSignedExternalRelease,
   type ExternalRelease,
   type SignedExternalRelease,
-} from "./external-release.js";
+} from "@parmana/envelope-verifier";
 import { MemoryReleaseLedger, type ReleaseLedger } from "./release-ledger.js";
-import { evaluateConditions, type ConditionChecker } from "./release-conditions.js";
+import { evaluateConditions, type ConditionChecker, type ReleaseCondition } from "./release-conditions.js";
 
 /** Largest result parmana-core accepts from an external endpoint, in bytes. */
 const EXTERNAL_RESULT_LIMIT_BYTES = 16 * 1024;
@@ -133,7 +133,13 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     // The release's business conditions (RFC-0023) must still hold in this endpoint's records before
     // anything runs. Read-only, and before the claim, so a release that fails or cannot be checked is
     // not used up. A fact that no longer holds is a known "did not act": success false, conditionsNotMet.
-    const conditions = await evaluateConditions(release.conditions, options.conditionCheckers ?? [], new Date(), {
+    // @parmana/envelope-verifier types conditions as unknown[]. The shape is read by evaluateConditions
+    // (validUntil, signalKey, source and value). Typing them in the shared package is a follow-up.
+    const conditions = await evaluateConditions(
+      release.conditions as readonly ReleaseCondition[] | undefined,
+      options.conditionCheckers ?? [],
+      new Date(),
+      {
       parameters: release.parameters,
       businessTransactionId: release.businessTransactionId,
       action: release.capability,

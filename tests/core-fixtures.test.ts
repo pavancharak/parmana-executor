@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 
-import { checkExternalRelease, type SignedExternalRelease } from "../src/external-release.js";
+import { checkExternalRelease, type SignedExternalRelease } from "@parmana/envelope-verifier";
 
 // Fixtures generated with parmana-core's own code: CanonicalSerializer and
 // SignatureCommitment from packages/crypto/src, signed with an Ed25519 key.

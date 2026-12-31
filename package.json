@@ -20,10 +20,10 @@
   "license": "Apache-2.0",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@parmana/crypto": "6.0.8",
-    "@parmana/envelope-verifier": "6.0.8",
+    "@parmana/crypto": "6.0.9",
+    "@parmana/envelope-verifier": "6.0.9",
     "@parmana/execution-system": "5.0.0",
-    "@parmana/shared": "6.0.8",
+    "@parmana/shared": "6.0.9",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "ajv": "^8.20.0",
