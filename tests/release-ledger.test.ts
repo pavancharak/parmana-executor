@@ -11,7 +11,7 @@ import { CanonicalSerializer } from "@parmana/crypto";
 
 import { createGenericConnector } from "../src/connector.js";
 import { createExecutionService } from "../src/execution-service.js";
-import type { ExternalRelease, SignedExternalRelease } from "../src/external-release.js";
+import type { ExternalRelease, SignedExternalRelease } from "@parmana/envelope-verifier";
 import {
   CREATE_RELEASE_LEDGER_SQL,
   MemoryReleaseLedger,

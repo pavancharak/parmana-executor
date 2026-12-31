@@ -7,7 +7,7 @@ import { CanonicalSerializer } from "@parmana/crypto";
 
 import type { GenericConnector } from "../src/connector.js";
 import { createExecutionService } from "../src/execution-service.js";
-import type { ExternalRelease, SignedExternalRelease } from "../src/external-release.js";
+import type { ExternalRelease, SignedExternalRelease } from "@parmana/envelope-verifier";
 import { evaluateConditions, type ConditionChecker, type ReleaseCondition } from "../src/release-conditions.js";
 
 const AUDIENCE = "https://parmana-connect.example.com/execute";
