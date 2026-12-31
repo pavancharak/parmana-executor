@@ -7,12 +7,11 @@ import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CanonicalSerializer } from "@parmana/crypto";
-import { MemoryNonceStore } from "@parmana/envelope-verifier";
 
 import type { GenericConnector } from "../src/connector.js";
 import { createExecutionService } from "../src/execution-service.js";
 import {
-  verifyExternalRelease,
+  checkExternalRelease,
   type ExternalRelease,
   type SignedExternalRelease,
 } from "../src/external-release.js";
@@ -56,29 +55,21 @@ function signed(
   return { release: body, signature: { algorithm: "ed25519", keyId, value } };
 }
 
-function options(nonceStore = new MemoryNonceStore()) {
+function options() {
   return {
     publicKey,
     audience: AUDIENCE,
     capabilities: ["httpbin:get"],
     now: NOW,
-    nonceStore,
   };
 }
 
-describe("verifyExternalRelease", () => {
-  it("accepts a correctly signed release once, and refuses the same businessTransactionId again", async () => {
-    const store = new MemoryNonceStore();
+describe("checkExternalRelease", () => {
+  it("accepts a correctly signed release, and does not record it as used (the ledger does that)", async () => {
     const body = signed(release());
 
-    const first = await verifyExternalRelease(body, options(store));
-    expect(first.valid).toBe(true);
-
-    const second = await verifyExternalRelease(body, options(store));
-    expect(second).toEqual({
-      valid: false,
-      errors: ["this businessTransactionId was already executed"],
-    });
+    expect((await checkExternalRelease(body, options())).valid).toBe(true);
+    expect((await checkExternalRelease(body, options())).valid).toBe(true);
   });
 
   it("refuses a release whose parameters were changed after signing", async () => {
@@ -88,7 +79,7 @@ describe("verifyExternalRelease", () => {
       release: { ...body.release, parameters: { itemId: "999" } },
     };
 
-    const check = await verifyExternalRelease(tampered, options());
+    const check = await checkExternalRelease(tampered, options());
     expect(check).toEqual({
       valid: false,
       errors: ["the signature does not verify"],
@@ -98,7 +89,7 @@ describe("verifyExternalRelease", () => {
   it("refuses a signature from another key", async () => {
     const other = generateKeyPairSync("ed25519").privateKey;
 
-    const check = await verifyExternalRelease(
+    const check = await checkExternalRelease(
       signed(release(), other),
       options(),
     );
@@ -109,7 +100,7 @@ describe("verifyExternalRelease", () => {
   });
 
   it("accepts a release signed under the production key id alias/parmana-prod", async () => {
-    const check = await verifyExternalRelease(
+    const check = await checkExternalRelease(
       signed(release(), privateKey, "alias/parmana-prod"),
       options(),
     );
@@ -117,7 +108,7 @@ describe("verifyExternalRelease", () => {
   });
 
   it("refuses a signature whose key id is not one parmana-core signs with", async () => {
-    const check = await verifyExternalRelease(
+    const check = await checkExternalRelease(
       signed(release(), privateKey, "other-key"),
       options(),
     );
@@ -132,7 +123,7 @@ describe("verifyExternalRelease", () => {
       release({ audience: "https://elsewhere.example.com/execute" }),
     );
 
-    const check = await verifyExternalRelease(body, options());
+    const check = await checkExternalRelease(body, options());
     expect(check.valid).toBe(false);
     expect(check.valid === false && check.errors[0]).toContain(
       "is not this endpoint",
@@ -146,7 +137,7 @@ describe("verifyExternalRelease", () => {
         expiresAt: "2026-10-29T05:59:00.000Z",
       }),
     );
-    const check = await verifyExternalRelease(expired, options());
+    const check = await checkExternalRelease(expired, options());
     expect(check.valid === false && check.errors[0]).toContain(
       "the release expired at",
     );
@@ -157,7 +148,7 @@ describe("verifyExternalRelease", () => {
         expiresAt: "2026-10-29T05:59:45.000Z",
       }),
     );
-    expect((await verifyExternalRelease(inSkew, options())).valid).toBe(true);
+    expect((await checkExternalRelease(inSkew, options())).valid).toBe(true);
   });
 
   it("refuses a release issued in the future beyond the 30 second clock skew", async () => {
@@ -168,7 +159,7 @@ describe("verifyExternalRelease", () => {
         expiresAt: "2026-10-29T06:03:00.000Z",
       }),
     );
-    const check = await verifyExternalRelease(future, options());
+    const check = await checkExternalRelease(future, options());
     expect(check.valid === false && check.errors[0]).toContain(
       "issued in the future",
     );
@@ -180,7 +171,7 @@ describe("verifyExternalRelease", () => {
         expiresAt: "2026-10-29T06:01:20.000Z",
       }),
     );
-    expect((await verifyExternalRelease(slightlyAhead, options())).valid).toBe(
+    expect((await checkExternalRelease(slightlyAhead, options())).valid).toBe(
       true,
     );
   });
@@ -193,7 +184,7 @@ describe("verifyExternalRelease", () => {
         expiresAt: "2026-10-29T06:00:31.000Z",
       }),
     );
-    const check = await verifyExternalRelease(long, options());
+    const check = await checkExternalRelease(long, options());
     expect(check.valid === false && check.errors[0]).toContain(
       "the release lifetime is 61 s; the limit is 60 s",
     );
@@ -207,14 +198,13 @@ describe("verifyExternalRelease", () => {
         expiresAt: "2026-10-29T05:59:30.000Z",
       }),
     );
-    const check = await verifyExternalRelease(inverted, options());
+    const check = await checkExternalRelease(inverted, options());
     expect(check.valid === false && check.errors).toContain(
       "release.expiresAt must be after release.issuedAt",
     );
   });
 
-  it("refuses a capability this endpoint does not serve, and leaves its replay record unused", async () => {
-    const store = new MemoryNonceStore();
+  it("refuses a capability this endpoint does not serve", async () => {
     const unserved = signed(
       release({
         capability: "httpbin:delete",
@@ -222,25 +212,17 @@ describe("verifyExternalRelease", () => {
       }),
     );
 
-    const check = await verifyExternalRelease(unserved, options(store));
+    const check = await checkExternalRelease(unserved, options());
     expect(check).toEqual({
       valid: false,
       errors: [
         'release.capability "httpbin:delete" is not served by this endpoint',
       ],
     });
-
-    // The refusal happened before the replay write, so the same id is still fresh.
-    expect(
-      await store.checkAndRecord(
-        "release:99999999-8888-4777-8666-555555555555",
-        "2099-01-01T00:00:00.000Z",
-      ),
-    ).toBe(true);
   });
 
   it("refuses a release that is not a release", async () => {
-    const check = await verifyExternalRelease(
+    const check = await checkExternalRelease(
       {
         release: release({ capability: "" }),
         signature: { algorithm: "ed25519", keyId: "default", value: "" },
@@ -302,7 +284,39 @@ describe("POST /execute with a signed release", () => {
     };
   }
 
+  it("refuses a release that carries conditions, runs nothing, and leaves its id unclaimed", async () => {
+    const before = calls.length;
+    const id = "dddddddd-eeee-4fff-8000-111111111111";
+    const conditional = signed(
+      release({
+        businessTransactionId: id,
+        ...releaseWindow(),
+        conditions: [
+          {
+            signalKey: "payment.captured",
+            source: "razorpay",
+            claim: "captured",
+            subject: "pay_1",
+            value: true,
+            validUntil: releaseWindow().expiresAt,
+          },
+        ],
+      }),
+    );
+
+    const refused = await post(conditional);
+    expect(refused.status).toBe(422);
+    expect(refused.json).toMatchObject({ businessTransactionId: id });
+    expect(calls).toHaveLength(before);
+
+    // The refusal did not claim the id, so the same id without conditions still runs once.
+    const plain = signed(release({ businessTransactionId: id, ...releaseWindow() }));
+    expect((await post(plain)).status).toBe(200);
+    expect(calls).toHaveLength(before + 1);
+  });
+
   it("runs the connector and answers in parmana-core's result shape, without a bearer token", async () => {
+    const before = calls.length;
     const body = signed(
       release({
         businessTransactionId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
@@ -319,7 +333,7 @@ describe("POST /execute with a signed release", () => {
       success: true,
       result: { status: 200, body: { args: {} } },
     });
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(before + 1);
   });
 
   it("runs a release signed under the production key id alias/parmana-prod, as parmana-core signs it", async () => {

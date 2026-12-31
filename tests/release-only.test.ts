@@ -53,7 +53,7 @@ function configEnv(extra: Record<string, string | undefined>): Record<string, st
     PARMANA_PUBLIC_KEY_FILE: "/keys/parmana.pem",
     PARMANA_CONNECTOR_MANIFEST: "/manifest.json",
     EXAMPLE_TOKEN: "x",
-    PARMANA_NONCE_STORE: "memory",
+    PARMANA_NONCE_STORE: "postgres", PARMANA_DATABASE_URL: "postgres://parmana:test@127.0.0.1:1/parmana",
     PARMANA_EXPECTED_KEY_FINGERPRINT: fingerprintOf(configPublic),
     ...extra,
   };

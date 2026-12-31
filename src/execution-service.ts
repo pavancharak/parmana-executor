@@ -14,6 +14,7 @@ import {
   type SignedExternalRelease,
 } from "./external-release.js";
 import { MemoryReleaseLedger, type ReleaseLedger } from "./release-ledger.js";
+import { evaluateConditions, type ConditionChecker } from "./release-conditions.js";
 
 /** Largest result parmana-core accepts from an external endpoint, in bytes. */
 const EXTERNAL_RESULT_LIMIT_BYTES = 16 * 1024;
@@ -64,6 +65,12 @@ export interface ExecutionServiceOptions {
    * which protects one instance only.
    */
   readonly releaseLedger?: ReleaseLedger | undefined;
+  /**
+   * Checks a release's business conditions against this endpoint's own records (ADR-0013 §3).
+   * A condition with no checker for its signalKey and source refuses the release, so a new kind
+   * of fact cannot run until someone has written its check. Defaults to none.
+   */
+  readonly conditionCheckers?: readonly ConditionChecker[] | undefined;
   /**
    * The operator kill switch, read before every release runs. While engaged, no new release
    * runs, and a state that cannot be read counts as engaged. Defaults to not engaged, which
@@ -122,6 +129,31 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     // Checked before the claim, so a refused release is not used up and can run after a reset.
     if (await isKillSwitchEngaged(killSwitch)) {
       return send(res, 503, { error: "kill switch is engaged; no release runs" });
+    }
+    // The release's business conditions (RFC-0023) must still hold in this endpoint's records before
+    // anything runs. Read-only, and before the claim, so a release that fails or cannot be checked is
+    // not used up. A fact that no longer holds is a known "did not act": success false, conditionsNotMet.
+    const conditions = await evaluateConditions(release.conditions, options.conditionCheckers ?? [], new Date(), {
+      parameters: release.parameters,
+      businessTransactionId: release.businessTransactionId,
+      action: release.capability,
+    });
+    if (conditions.kind === "unverifiable") {
+      return send(res, 422, {
+        error: "a release condition could not be verified; nothing ran",
+        businessTransactionId: release.businessTransactionId,
+        conditions: conditions.conditions,
+      });
+    }
+    if (conditions.kind === "not-met") {
+      return send(res, 200, {
+        businessTransactionId: release.businessTransactionId,
+        capability: release.capability,
+        success: false,
+        conditionsNotMet: true,
+        result: { conditions: conditions.conditions },
+        executedAt: new Date().toISOString(),
+      });
     }
     const claim = await releaseLedger.claim(release.businessTransactionId, release.expiresAt);
     if (!claim.claimed) {
