@@ -71,6 +71,8 @@ Added 30 December 2026. The original text above is unchanged.
   - **Current state:** `/health` returns 200, unsigned `POST /execute` returns 403, `GET /signal` returns 405, and unsigned `POST /signal` returns 403.
   - **Open:** Git is now connected, so every merge to `main` deploys to production (see core's `docs/assurance/OPEN_ITEMS.md`, REL-6).
 
+- **Follow-up, 31 December 2026: a gate and a check now protect production.** The post-deploy check (executor #12) reports a bad production deploy as soon as Vercel marks it ready. The gated deploy workflow (executor #13) deploys `main` only after approval in the `production` environment, then runs the same four checks. Its first run completed successfully. Git auto-deploy was turned off the same day, so a merge no longer deploys without approval. The gated workflow (executor #13) is the only path to production.
+
 ## Related
 
 - [DECISION-POLICY-GOVERNANCE.md](DECISION-POLICY-GOVERNANCE.md), outcome record for `razorpay-refund` 1.0.0.
@@ -86,19 +88,19 @@ Added 31 December 2026. Source: read-only queries of core's production database 
 
 **Registrations for `razorpay:refund` in core's `external_connectors`:**
 
-| Registration | Endpoint | Status | Registered (UTC) | Revoked by |
-|---|---|---|---|---|
-| `2f315098-daaf-46bd-875f-2acaac8d2888` | `https://parmana-razorpay-demo.vercel.app/api/refund` | revoked | 2026-10-14 07:51 | `b9262dbb-…` (date not checked) |
-| `5d397f58-2e8a-4a10-9f61-75af40c3fad1` | `https://parmana-connectors.vercel.app/api/execute` | revoked | 2026-11-08 14:13 | `38564147-9832-4add-839a…` (29 Dec revoke) |
-| `d3db3f45-29b8-4095-9fb3-0132ca790fa1` | `https://parmana-executor.vercel.app/execute` | active | 2026-12-29 14:27 | — |
+| Registration                           | Endpoint                                              | Status  | Registered (UTC) | Revoked by                                 |
+| -------------------------------------- | ----------------------------------------------------- | ------- | ---------------- | ------------------------------------------ |
+| `2f315098-daaf-46bd-875f-2acaac8d2888` | `https://parmana-razorpay-demo.vercel.app/api/refund` | revoked | 2026-10-14 07:51 | `b9262dbb-…` (date not checked)            |
+| `5d397f58-2e8a-4a10-9f61-75af40c3fad1` | `https://parmana-connectors.vercel.app/api/execute`   | revoked | 2026-11-08 14:13 | `38564147-9832-4add-839a…` (29 Dec revoke) |
+| `d3db3f45-29b8-4095-9fb3-0132ca790fa1` | `https://parmana-executor.vercel.app/execute`         | active  | 2026-12-29 14:27 | —                                          |
 
 **The three refund executions** (`executions` in core, filtered on `razorpay:refund`):
 
-| Executed (UTC) | Connector ID | Amount | Endpoint | Refund ID | Outcome |
-|---|---|---|---|---|---|
-| 2026-10-14 08:01:28 | `ext-razorpay:refund` | 100 paise (₹1) | demo `/api/refund` | `rfnd_TniO9m1mkdi5ka` | success |
-| 2026-10-14 09:40:00 | `ext-razorpay:refund` | 100 paise (₹1) | demo `/api/refund` | none | failed (`success: false`, placeholder target `pay_XXXX`) |
-| 2026-10-23 16:36:30 | `ext-razorpay:refund` | 100 paise (₹1) | demo `/api/refund` | `rfnd_TrPyItqZ6h7Dgo` | success |
+| Executed (UTC)      | Connector ID          | Amount         | Endpoint           | Refund ID             | Outcome                                                  |
+| ------------------- | --------------------- | -------------- | ------------------ | --------------------- | -------------------------------------------------------- |
+| 2026-10-14 08:01:28 | `ext-razorpay:refund` | 100 paise (₹1) | demo `/api/refund` | `rfnd_TniO9m1mkdi5ka` | success                                                  |
+| 2026-10-14 09:40:00 | `ext-razorpay:refund` | 100 paise (₹1) | demo `/api/refund` | none                  | failed (`success: false`, placeholder target `pay_XXXX`) |
+| 2026-10-23 16:36:30 | `ext-razorpay:refund` | 100 paise (₹1) | demo `/api/refund` | `rfnd_TrPyItqZ6h7Dgo` | success                                                  |
 
 Each execution has a `session.created` and an `execution.completed` event in `execution_audit_events`. The policy on all three is `razorpay-refund` 1.0.0.
 
@@ -107,12 +109,14 @@ Each execution has a `session.created` and an `execution.completed` event in `ex
 **How the endpoint was determined.** The `executions` table does not store the endpoint. The endpoint comes from the `evidence` field (`endpointUrl`) on each row, which names the demo endpoint. The timing agrees with the registration table.
 
 **Not verified.**
+
 - The Razorpay dashboard has not been checked. Confirm that `rfnd_TniO9m1mkdi5ka` and `rfnd_TrPyItqZ6h7Dgo` exist, are for ₹1 each, and whether they were made with the live or the test key.
 - The ownership and current state of `parmana-razorpay-demo.vercel.app` are unknown. If it still runs with Razorpay credentials, turn it off or rotate its keys.
 - The `b9262dbb-…` revoke date was not checked.
 - The Dec 29 query covered `created_at` before 14:02 UTC. It did not check executions after the cutover, because the old registration was already revoked by then.
 
 **Action items.**
+
 1. Confirm both refund IDs on the Razorpay dashboard, with the key mode.
 2. Identify the owner of the demo app and remove its Razorpay credentials, or shut it down.
 3. Record the dashboard result under this section as a dated update.

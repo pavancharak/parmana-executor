@@ -94,7 +94,7 @@ Do not set `PARMANA_SIGNAL_AUDIENCE` until core is ready to query it. A partial 
 
 ## Step 3: deploy and check
 
-1. Deploy from `main`.
+1. Deploy `main` with the **Deploy production** workflow. Run it by hand from the Actions tab, then approve it in the protected `production` environment. It deploys with the Vercel CLI and then runs the four checks below. Merging to `main` does not deploy, because Git auto-deploy is off (see "Production deploys" below).
 2. Check `/health` returns `200` with `{"status":"UP"}`.
 3. Check an unsigned `POST /execute` is refused with `403`.
 4. If the signal is set up: `POST /signal` with no body or an unsigned body returns `403`, and `GET /signal` returns `405`. Without the signal set up, `POST /signal` returns `503`.
@@ -114,3 +114,24 @@ Check the refund count in the Razorpay test dashboard. It must be one.
 - Razorpay returns an error that says a refund may have been created. Check the dashboard before any other action.
 - The health check or the signed-release check fails.
 - A refund appears that you did not expect.
+
+## Production deploys
+
+Production deploys only through the gated workflow. Git auto-deploy is off.
+
+- **Gated (the only path):** the **Deploy production** workflow (`.github/workflows/deploy-production.yml`). A run waits for approval in the `production` environment, which requires a reviewer. It then deploys `main` and runs the four checks. A failed check fails the run.
+- **Git auto-deploy (off):** turned off on 31 December 2026 with `vercel git disconnect`. A merge to `main` no longer deploys. Do not reconnect it, because it would bypass the approval gate.
+
+Setup that the owner does in GitHub and Vercel (values are never written in the repository):
+
+| Where                           | Name                | What it holds                                                 |
+| ------------------------------- | ------------------- | ------------------------------------------------------------- |
+| GitHub environment `production` | required reviewer   | the person who approves deploys                               |
+| GitHub secret                   | `VERCEL_TOKEN`      | a Vercel access token, scoped to the one project              |
+| GitHub secret                   | `VERCEL_ORG_ID`     | the team's ID, from `.vercel/project.json`                    |
+| GitHub secret                   | `VERCEL_PROJECT_ID` | the project's ID, from `.vercel/project.json`                 |
+| GitHub variable                 | `PRODUCTION_URL`    | the production address, with `https://` and no trailing slash |
+
+The Vercel token expires. Make a new one before its expiry date, then update the `VERCEL_TOKEN` secret.
+
+The post-deploy check (`.github/workflows/post-deploy-check.yml`) also runs after every Vercel deployment status. It skips every status except a successful Production deployment, so the runs shown as skipped in the Actions list are expected.
