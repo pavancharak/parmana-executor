@@ -11,6 +11,7 @@ import { PostgresKillSwitch } from "./kill-switch.js";
 import { PostgresNonceStore } from "./postgres-nonce-store.js";
 import { createSignalHandler } from "./vendors/razorpay/signal/service.js";
 import { loadSignalConfig } from "./vendors/razorpay/signal/config.js";
+import { parseConditionalRefundCap, razorpayRefundableConditionChecker } from "./vendors/razorpay/signal/refundable-condition-checker.js";
 
 /**
  * Builds the execution service from environment variables. Used by the
@@ -26,6 +27,15 @@ export function buildService(env: NodeJS.ProcessEnv) {
   const router = buildVendorRouter(createGenericConnector(config.manifest), config.credentialVariable, { env });
   const signalConfig = loadSignalConfig(env);
   const signal = signalConfig !== undefined ? createSignalHandler(signalConfig) : undefined;
+  // The release's payment.refundable condition is checked with the same read-only key the signal service
+  // uses, and only when that service is configured. Without it, a release with that condition is refused.
+  // The cap is required: a conditional refund is allowed only up to an amount the operator has chosen,
+  // in minor units. Unset, or without the signal service, no conditional refund runs.
+  const conditionalRefundCap = parseConditionalRefundCap(env.PARMANA_CONDITIONAL_REFUND_MAX_MINOR);
+  const conditionCheckers =
+    signalConfig !== undefined && conditionalRefundCap !== undefined
+      ? [razorpayRefundableConditionChecker({ credential: signalConfig.credential, source: signalConfig.source ?? "razorpay", maxAmountMinor: conditionalRefundCap })]
+      : [];
   const readCredential = (variable: string): string => {
     const value = env[variable];
     if (value === undefined || value === "") {
@@ -60,6 +70,7 @@ export function buildService(env: NodeJS.ProcessEnv) {
       timeoutMs: config.timeoutMs,
       nonceStore,
       releaseLedger,
+      conditionCheckers,
       killSwitch,
     }),
   };

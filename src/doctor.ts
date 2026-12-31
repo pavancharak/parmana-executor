@@ -190,6 +190,15 @@ function checkManifestAndCredential(env: Env, readers: DoctorReaders): Check {
   return { name, level: "pass", message: `manifest is valid and ${secret} is set` };
 }
 
+/** The URL in the form parmana-core sends it (its URL.href), so a bare origin compares equal to the same origin with a slash. */
+function hrefOf(value: string): string {
+  try {
+    return new URL(value).href;
+  } catch {
+    return value;
+  }
+}
+
 function checkAudience(env: Env): Check {
   const name = "PARMANA_RELEASE_AUDIENCE";
   const value = env[name];
@@ -206,7 +215,7 @@ function checkAudience(env: Env): Check {
     return { name, level: "fail", message: `${name} does not use https`, fix: `Change ${name} to https://` };
   }
   const expected = env.PARMANA_EXPECTED_AUDIENCE;
-  if (expected !== undefined && expected !== "" && expected !== value) {
+  if (expected !== undefined && expected !== "" && hrefOf(expected) !== url.href) {
     return { name, level: "fail", message: `${name} does not match the URL registered in parmana-core`, fix: `Set ${name} to exactly the registered value, character for character, including any trailing slash` };
   }
   if (expected === undefined || expected === "") {
