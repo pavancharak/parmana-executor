@@ -133,3 +133,10 @@ Both dashboard timestamps match the execution times recorded in core. Open: chec
 - `rfnd_TrPyItqZ6h7Dgo`: **not found in Live mode** (2 Oct to 31 Dec 2026). Test mode only, like the first refund.
 
 Result: both refunds were made with the test key. No real money moved. Still open: identify the owner of `parmana-razorpay-demo.vercel.app`, and shut it down or rotate its Razorpay keys.
+
+### Demo endpoint closed, 31 December 2026
+
+- The owner deleted the Vercel project `parmana-razorpay-demo` and rotated its Razorpay test key.
+- Checked afterwards: `https://parmana-razorpay-demo.vercel.app/api/refund` returns 404. It returned 405 before the change, which means it was still live.
+
+This closes the last open item in the refund exposure check.
