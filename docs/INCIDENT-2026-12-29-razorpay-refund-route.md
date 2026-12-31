@@ -127,3 +127,9 @@ Checked on the Razorpay dashboard.
 - `rfnd_TrPyItqZ6h7Dgo`: found in **Test** mode. ₹1.00, Refund Processed, payment `pay_TrPtgJ3RVnzzFi`, created 23 Oct 2026 22:06 IST (16:36 UTC). **Live mode check not yet done.**
 
 Both dashboard timestamps match the execution times recorded in core. Open: check `rfnd_TrPyItqZ6h7Dgo` in Live mode, and identify the owner of the demo app.
+
+### Live-mode check, 31 December 2026
+
+- `rfnd_TrPyItqZ6h7Dgo`: **not found in Live mode** (2 Oct to 31 Dec 2026). Test mode only, like the first refund.
+
+Result: both refunds were made with the test key. No real money moved. Still open: identify the owner of `parmana-razorpay-demo.vercel.app`, and shut it down or rotate its Razorpay keys.
