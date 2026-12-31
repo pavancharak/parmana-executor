@@ -118,3 +118,12 @@ Each execution has a `session.created` and an `execution.completed` event in `ex
 3. Record the dashboard result under this section as a dated update.
 
 This closes open item 1 from the incident record, subject to item 1 above.
+
+### Razorpay dashboard result, 31 December 2026
+
+Checked on the Razorpay dashboard.
+
+- `rfnd_TniO9m1mkdi5ka`: found in **Test** mode. ₹1.00, Refund Processed, payment `pay_TnhYVh03rYDP2W`, created 14 Oct 2026 13:31 IST (08:01 UTC). Not found in Live mode for 2 Oct to 31 Dec 2026. This refund was made with the test key. No real money moved.
+- `rfnd_TrPyItqZ6h7Dgo`: found in **Test** mode. ₹1.00, Refund Processed, payment `pay_TrPtgJ3RVnzzFi`, created 23 Oct 2026 22:06 IST (16:36 UTC). **Live mode check not yet done.**
+
+Both dashboard timestamps match the execution times recorded in core. Open: check `rfnd_TrPyItqZ6h7Dgo` in Live mode, and identify the owner of the demo app.
