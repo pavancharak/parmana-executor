@@ -1,0 +1,64 @@
+name: Deploy production
+
+# The only way to deploy the executor to production once Git auto-deploy is turned off.
+# A run waits for approval in the protected "production" environment, deploys main to
+# Vercel, then checks the new production deployment with the same four responses the
+# post-deploy check uses. A failed check fails the run, so the deploy is seen at once.
+#
+# Set up once, by the owner, in repository settings:
+#   - environment "production" with a required reviewer
+#   - secrets VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
+#   - variable PRODUCTION_URL (the production address, without a trailing slash)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Deploy to production
+        run: npx --yes vercel@69.10.0 deploy --environment production --yes --token "$VERCEL_TOKEN" --scope "$VERCEL_ORG_ID"
+
+      - name: Give the alias a moment to switch
+        run: sleep 30
+
+      - name: Health and refusal checks
+        run: |
+          set -euo pipefail
+          if [ -z "$PRODUCTION_URL" ]; then
+            echo "The PRODUCTION_URL variable is not set."
+            exit 1
+          fi
+          check() {
+            local want="$1" method="$2" path="$3" body="$4" code
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -X "$method" \
+              -H 'Content-Type: application/json' -d "$body" "$PRODUCTION_URL$path")
+            echo "$method $path -> $code (want $want)"
+            [ "$code" = "$want" ] || exit 1
+          }
+          check 200 GET /health ''
+          check 403 POST /execute '{}'
+          check 405 GET /signal ''
+          check 403 POST /signal '{}'
