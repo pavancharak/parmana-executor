@@ -94,7 +94,7 @@ Do not set `PARMANA_SIGNAL_AUDIENCE` until core is ready to query it. A partial 
 
 ## Step 3: deploy and check
 
-1. Deploy `main` with the **Deploy production** workflow. Run it by hand from the Actions tab, then approve it in the protected `production` environment. It deploys with the Vercel CLI and then runs the four checks below. Do not deploy by merging, because Git auto-deploy must be turned off first (see "Production deploys" below).
+1. Deploy `main` with the **Deploy production** workflow. Run it by hand from the Actions tab, then approve it in the protected `production` environment. It deploys with the Vercel CLI and then runs the four checks below. Merging to `main` does not deploy, because Git auto-deploy is off (see "Production deploys" below).
 2. Check `/health` returns `200` with `{"status":"UP"}`.
 3. Check an unsigned `POST /execute` is refused with `403`.
 4. If the signal is set up: `POST /signal` with no body or an unsigned body returns `403`, and `GET /signal` returns `405`. Without the signal set up, `POST /signal` returns `503`.
@@ -117,10 +117,10 @@ Check the refund count in the Razorpay test dashboard. It must be one.
 
 ## Production deploys
 
-Production has two ways to deploy, and only the gated one should be used once Git auto-deploy is off.
+Production deploys only through the gated workflow. Git auto-deploy is off.
 
-- **Gated (intended):** the **Deploy production** workflow (`.github/workflows/deploy-production.yml`). A run waits for approval in the `production` environment, which requires a reviewer. It then deploys `main` and runs the four checks. A failed check fails the run.
-- **Git auto-deploy (until it is turned off):** every merge to `main` deploys to production with no approval. Turn it off with `vercel git disconnect` in a clone linked to the project, after the gated workflow has passed once.
+- **Gated (the only path):** the **Deploy production** workflow (`.github/workflows/deploy-production.yml`). A run waits for approval in the `production` environment, which requires a reviewer. It then deploys `main` and runs the four checks. A failed check fails the run.
+- **Git auto-deploy (off):** turned off on 31 December 2026 with `vercel git disconnect`. A merge to `main` no longer deploys. Do not reconnect it, because it would bypass the approval gate.
 
 Setup that the owner does in GitHub and Vercel (values are never written in the repository):
 

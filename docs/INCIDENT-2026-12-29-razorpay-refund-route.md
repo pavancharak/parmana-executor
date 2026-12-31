@@ -71,7 +71,7 @@ Added 30 December 2026. The original text above is unchanged.
   - **Current state:** `/health` returns 200, unsigned `POST /execute` returns 403, `GET /signal` returns 405, and unsigned `POST /signal` returns 403.
   - **Open:** Git is now connected, so every merge to `main` deploys to production (see core's `docs/assurance/OPEN_ITEMS.md`, REL-6).
 
-- **Follow-up, 31 December 2026: a gate and a check now protect production.** The post-deploy check (executor #12) reports a bad production deploy as soon as Vercel marks it ready. The gated deploy workflow (executor #13) deploys `main` only after approval in the `production` environment, then runs the same four checks. Its first run completed successfully. Git auto-deploy was still connected at the time of writing, so a merge could still deploy without approval until it is disconnected.
+- **Follow-up, 31 December 2026: a gate and a check now protect production.** The post-deploy check (executor #12) reports a bad production deploy as soon as Vercel marks it ready. The gated deploy workflow (executor #13) deploys `main` only after approval in the `production` environment, then runs the same four checks. Its first run completed successfully. Git auto-deploy was turned off the same day, so a merge no longer deploys without approval. The gated workflow (executor #13) is the only path to production.
 
 ## Related
 
