@@ -114,7 +114,7 @@ Run `npx vitest run`. At the last run, with `PARMANA_TEST_DATABASE_URL` set to a
 
 ## Publishing status of the core packages
 
-All four core packages are on npm at 0.1.0: `@parmana/shared`, `@parmana/crypto`, `@parmana/envelope-verifier` and `@parmana/execution-system`.
+The core packages are published with each SDK release, at the version that release names: `@parmana/shared`, `@parmana/crypto`, `@parmana/envelope-verifier` and `@parmana/execution-system`.
 
 The four core packages are TypeScript internals of the Parmana server, published so this service can depend on them. The Python SDK (`parmana`) already covers client use and offline verification, and `parmana-verifier` on PyPI checks trust records.
 
