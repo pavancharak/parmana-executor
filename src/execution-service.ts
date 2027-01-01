@@ -1,12 +1,28 @@
 import { timingSafeEqual, type KeyObject } from "node:crypto";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 
 import { ExecutableContentHasher, CryptoBootstrap } from "@parmana/crypto";
-import { EnvelopeVerifier, MemoryNonceStore, type NonceStore } from "@parmana/envelope-verifier";
-import { toExecutableContent, type SignedExecutionAuthorization } from "@parmana/shared";
+import {
+  EnvelopeVerifier,
+  MemoryNonceStore,
+  type NonceStore,
+} from "@parmana/envelope-verifier";
+import {
+  toExecutableContent,
+  type SignedExecutionAuthorization,
+} from "@parmana/shared";
 
 import { ConnectorError, type GenericConnector } from "./connector.js";
-import { isKillSwitchEngaged, type KillSwitch, MemoryKillSwitch } from "./kill-switch.js";
+import {
+  isKillSwitchEngaged,
+  type KillSwitch,
+  MemoryKillSwitch,
+} from "./kill-switch.js";
 import {
   checkExternalRelease,
   isSignedExternalRelease,
@@ -14,7 +30,10 @@ import {
   type SignedExternalRelease,
 } from "@parmana/envelope-verifier";
 import { MemoryReleaseLedger, type ReleaseLedger } from "./release-ledger.js";
-import { evaluateConditions, type ConditionChecker } from "./release-conditions.js";
+import {
+  evaluateConditions,
+  type ConditionChecker,
+} from "./release-conditions.js";
 
 /** Largest result parmana-core accepts from an external endpoint, in bytes. */
 const EXTERNAL_RESULT_LIMIT_BYTES = 16 * 1024;
@@ -40,7 +59,10 @@ export interface ExecutionServiceOptions {
    * Optional. The credential for one capability's vendor, so each vendor can use its own
    * variable. When given, it is used instead of resolveCredential and credentialId.
    */
-  readonly resolveCredentialFor?: (capability: string) => { readonly credentialId: string; readonly value: string };
+  readonly resolveCredentialFor?: (capability: string) => {
+    readonly credentialId: string;
+    readonly value: string;
+  };
   /** Name of the credential reference, for error messages and the credential handle. */
   readonly credentialId: string;
   readonly timeoutMs?: number;
@@ -78,7 +100,8 @@ export interface ExecutionServiceOptions {
    */
   readonly killSwitch?: KillSwitch | undefined;
   /** Optional. Serves POST /signal for a vendor's business signal, such as Razorpay's refundable check. */
-  readonly signal?: ((req: IncomingMessage, res: ServerResponse) => void) | undefined;
+  readonly signal?:
+    ((req: IncomingMessage, res: ServerResponse) => void) | undefined;
 }
 
 const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
@@ -106,11 +129,19 @@ export function createExecutionService(options: ExecutionServiceOptions) {
   const credentialFor = (capability: string) =>
     options.resolveCredentialFor !== undefined
       ? options.resolveCredentialFor(capability)
-      : { credentialId: options.credentialId, value: options.resolveCredential() };
+      : {
+          credentialId: options.credentialId,
+          value: options.resolveCredential(),
+        };
 
-  const handleExternalRelease = async (body: SignedExternalRelease, res: ServerResponse): Promise<void> => {
+  const handleExternalRelease = async (
+    body: SignedExternalRelease,
+    res: ServerResponse,
+  ): Promise<void> => {
     if (options.releaseAudience === undefined) {
-      return send(res, 503, { error: "this endpoint has no release audience configured" });
+      return send(res, 503, {
+        error: "this endpoint has no release audience configured",
+      });
     }
 
     // No bearer token here: the signature is the authentication. The check
@@ -128,16 +159,23 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     const { release } = check;
     // Checked before the claim, so a refused release is not used up and can run after a reset.
     if (await isKillSwitchEngaged(killSwitch)) {
-      return send(res, 503, { error: "kill switch is engaged; no release runs" });
+      return send(res, 503, {
+        error: "kill switch is engaged; no release runs",
+      });
     }
     // The release's business conditions (RFC-0023) must still hold in this endpoint's records before
     // anything runs. Read-only, and before the claim, so a release that fails or cannot be checked is
     // not used up. A fact that no longer holds is a known "did not act": success false, conditionsNotMet.
-    const conditions = await evaluateConditions(release.conditions, options.conditionCheckers ?? [], new Date(), {
-      parameters: release.parameters,
-      businessTransactionId: release.businessTransactionId,
-      action: release.capability,
-    });
+    const conditions = await evaluateConditions(
+      release.conditions,
+      options.conditionCheckers ?? [],
+      new Date(),
+      {
+        parameters: release.parameters,
+        businessTransactionId: release.businessTransactionId,
+        action: release.capability,
+      },
+    );
     if (conditions.kind === "unverifiable") {
       return send(res, 422, {
         error: "a release condition could not be verified; nothing ran",
@@ -155,11 +193,16 @@ export function createExecutionService(options: ExecutionServiceOptions) {
         executedAt: new Date().toISOString(),
       });
     }
-    const claim = await releaseLedger.claim(release.businessTransactionId, release.expiresAt);
+    const claim = await releaseLedger.claim(
+      release.businessTransactionId,
+      release.expiresAt,
+    );
     if (!claim.claimed) {
       // A repeat gets the first answer. Nothing runs again.
       if (claim.answer !== undefined) return send(res, 200, claim.answer);
-      return send(res, 409, { error: "this release is already being executed; retry later" });
+      return send(res, 409, {
+        error: "this release is already being executed; retry later",
+      });
     }
 
     const answer = await runRelease(release);
@@ -172,7 +215,9 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     return send(res, 200, answer);
   };
 
-  const runRelease = async (release: ExternalRelease): Promise<Record<string, unknown>> => {
+  const runRelease = async (
+    release: ExternalRelease,
+  ): Promise<Record<string, unknown>> => {
     let success: boolean;
     let result: Record<string, unknown>;
 
@@ -193,14 +238,20 @@ export function createExecutionService(options: ExecutionServiceOptions) {
         },
       );
       success = response.success;
-      result = { status: response.metadata.status, body: response.metadata.body };
+      result = {
+        status: response.metadata.status,
+        body: response.metadata.body,
+      };
     } catch (err) {
       success = false;
       result = { error: connectorMessage(err) };
     }
 
     // parmana-core refuses a result above 16 KB. Say so here rather than let it fail there.
-    if (Buffer.byteLength(JSON.stringify(result), "utf8") > EXTERNAL_RESULT_LIMIT_BYTES) {
+    if (
+      Buffer.byteLength(JSON.stringify(result), "utf8") >
+      EXTERNAL_RESULT_LIMIT_BYTES
+    ) {
       success = false;
       result = { error: "result is larger than 16 KB" };
     }
@@ -214,14 +265,19 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     };
   };
 
-  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+  const handle = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> => {
     // Reports that the process is up. It reads no settings and checks nothing upstream.
     if (req.method === "GET" && req.url === "/health") {
       return send(res, 200, { status: "UP" });
     }
     if (req.url === "/signal") {
       if (options.signal === undefined) {
-        return send(res, 503, { error: "signal is not configured on this service" });
+        return send(res, 503, {
+          error: "signal is not configured on this service",
+        });
       }
       return options.signal(req, res);
     }
@@ -229,9 +285,14 @@ export function createExecutionService(options: ExecutionServiceOptions) {
       return send(res, 404, { error: "not found" });
     }
 
-    const body = await readJson(req, options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES);
+    const body = await readJson(
+      req,
+      options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
+    );
     if (body === undefined) {
-      return send(res, 400, { error: "request body must be JSON within the size limit" });
+      return send(res, 400, {
+        error: "request body must be JSON within the size limit",
+      });
     }
 
     if (isSignedExternalRelease(body)) {
@@ -239,7 +300,9 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     }
 
     if (options.releaseOnly === true) {
-      return send(res, 403, { error: "release-only: send a signed release from parmana-core" });
+      return send(res, 403, {
+        error: "release-only: send a signed release from parmana-core",
+      });
     }
 
     if (!isAuthorized(req, expectedAuthorization)) {
@@ -258,7 +321,10 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     // or tampered request must not use up a valid authorization's nonce.
     const envelope = await verifier.verifyChecks(request.authorization);
     if (!envelope.passed) {
-      return send(res, 403, { error: "authorization invalid", checks: envelope.checks });
+      return send(res, 403, {
+        error: "authorization invalid",
+        checks: envelope.checks,
+      });
     }
 
     let content;
@@ -282,12 +348,16 @@ export function createExecutionService(options: ExecutionServiceOptions) {
 
     // Fail closed: the authorization must name this action.
     if (request.authorization.payload.grantedCapability !== request.action) {
-      return send(res, 403, { error: "authorization does not cover this action" });
+      return send(res, 403, {
+        error: "authorization does not cover this action",
+      });
     }
 
     // Checked before the nonce is consumed, so a refused request does not use up its authorization.
     if (await isKillSwitchEngaged(killSwitch)) {
-      return send(res, 503, { error: "kill switch is engaged; no release runs" });
+      return send(res, 503, {
+        error: "kill switch is engaged; no release runs",
+      });
     }
 
     // Consume the nonce last. Every side-effect-free check has passed, so this
@@ -309,10 +379,15 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     );
     if (!claim.claimed) {
       if (claim.answer !== undefined) {
-        const stored = claim.answer as { status: number; body: Record<string, unknown> };
+        const stored = claim.answer as {
+          status: number;
+          body: Record<string, unknown>;
+        };
         return send(res, stored.status, stored.body);
       }
-      return send(res, 409, { error: "this transaction is already being executed; retry later" });
+      return send(res, 409, {
+        error: "this transaction is already being executed; retry later",
+      });
     }
 
     let status: number;
@@ -349,7 +424,10 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     }
 
     try {
-      await releaseLedger.complete(request.businessTransactionId, { status, body: answerBody });
+      await releaseLedger.complete(request.businessTransactionId, {
+        status,
+        body: answerBody,
+      });
     } catch {
       // The connector has run and the answer is in hand. A repeat finds the claim without
       // an answer and gets 409, so nothing runs twice. The operator resolves it.
@@ -361,9 +439,13 @@ export function createExecutionService(options: ExecutionServiceOptions) {
     handle,
     listen(port: number, host = "127.0.0.1"): Promise<Server> {
       const server = createServer((req, res) => {
-        handle(req, res).catch(() => send(res, 500, { error: "internal error" }));
+        handle(req, res).catch(() =>
+          send(res, 500, { error: "internal error" }),
+        );
       });
-      return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
+      return new Promise((resolve) =>
+        server.listen(port, host, () => resolve(server)),
+      );
     },
   };
 }
@@ -375,7 +457,10 @@ function isAuthorized(req: IncomingMessage, expected: Buffer): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-async function readJson(req: IncomingMessage, maxBytes: number): Promise<Record<string, unknown> | undefined> {
+async function readJson(
+  req: IncomingMessage,
+  maxBytes: number,
+): Promise<Record<string, unknown> | undefined> {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of req) {
@@ -384,8 +469,12 @@ async function readJson(req: IncomingMessage, maxBytes: number): Promise<Record<
     chunks.push(chunk as Buffer);
   }
   try {
-    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    const parsed = JSON.parse(
+      Buffer.concat(chunks).toString("utf8"),
+    ) as unknown;
+    return typeof parsed === "object" &&
+      parsed !== null &&
+      !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : undefined;
   } catch {
@@ -393,8 +482,11 @@ async function readJson(req: IncomingMessage, maxBytes: number): Promise<Record<
   }
 }
 
-function asExecutionRequest(body: Record<string, unknown>): ExecutionServiceRequest | undefined {
-  const { businessTransactionId, action, target, parameters, authorization } = body;
+function asExecutionRequest(
+  body: Record<string, unknown>,
+): ExecutionServiceRequest | undefined {
+  const { businessTransactionId, action, target, parameters, authorization } =
+    body;
   if (
     typeof businessTransactionId !== "string" ||
     typeof action !== "string" ||
@@ -434,7 +526,9 @@ function connectorStatus(err: unknown): number {
 
 function connectorMessage(err: unknown): string {
   // Only the connector's own code and summary, never a secret or an upstream body.
-  return err instanceof ConnectorError ? `connector failed: ${err.code}` : "connector failed";
+  return err instanceof ConnectorError
+    ? `connector failed: ${err.code}`
+    : "connector failed";
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {
