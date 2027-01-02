@@ -1,4 +1,5 @@
 import { mkdtempSync } from "node:fs";
+import { ConnectorError } from "../src/connector.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
@@ -310,7 +311,9 @@ describe("POST /execute with a signed release", () => {
     expect(calls).toHaveLength(before);
 
     // The refusal did not claim the id, so the same id without conditions still runs once.
-    const plain = signed(release({ businessTransactionId: id, ...releaseWindow() }));
+    const plain = signed(
+      release({ businessTransactionId: id, ...releaseWindow() }),
+    );
     expect((await post(plain)).status).toBe(200);
     expect(calls).toHaveLength(before + 1);
   });
@@ -383,3 +386,126 @@ function releaseWindow(): { issuedAt: string; expiresAt: string } {
     expiresAt: new Date(now + 30_000).toISOString(),
   };
 }
+
+describe("POST /execute with a signed release: ambiguous and oversized outcomes (D45)", () => {
+  let server: Server;
+  let url: string;
+  let nextFailure: Error | undefined;
+  let nextResult:
+    | { success: boolean; metadata: { status: number; body: unknown } }
+    | undefined;
+
+  beforeAll(async () => {
+    process.env.PARMANA_POLICY_DIR ??= mkdtempSync(
+      join(tmpdir(), "release-policies-unknown-"),
+    );
+    const connector = {
+      system: "httpbin",
+      capabilities: ["httpbin:get"],
+      async execute() {
+        if (nextFailure !== undefined) throw nextFailure;
+        return (
+          nextResult ?? {
+            success: true,
+            metadata: { status: 200, body: { args: {} } },
+          }
+        );
+      },
+    } as unknown as GenericConnector;
+
+    const handler = createExecutionService({
+      bearerToken: "service-bearer-for-release-tests-0000",
+      publicKey,
+      connector,
+      resolveCredential: () => "upstream-value",
+      credentialId: "HTTPBIN_TOKEN",
+      releaseAudience: AUDIENCE,
+    });
+    server = await handler.listen(0);
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/execute`;
+  });
+
+  afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  async function post(
+    body: unknown,
+  ): Promise<{ status: number; json: Record<string, unknown> }> {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return {
+      status: response.status,
+      json: (await response.json()) as Record<string, unknown>,
+    };
+  }
+
+  it("answers 502 EXECUTION_OUTCOME_UNKNOWN when the vendor may have acted, and never success false", async () => {
+    nextFailure = new ConnectorError("upstream_error", "request failed");
+    nextResult = undefined;
+    try {
+      const id = "11111111-2222-4333-8444-555555555555";
+      const { status, json } = await post(
+        signed(release({ businessTransactionId: id, ...releaseWindow() })),
+      );
+
+      expect(status).toBe(502);
+      expect(json).toEqual({
+        error: "EXECUTION_OUTCOME_UNKNOWN",
+        businessTransactionId: id,
+      });
+      expect(json).not.toHaveProperty("success");
+    } finally {
+      nextFailure = undefined;
+    }
+  });
+
+  it("still answers success false for a failure that did not reach the vendor", async () => {
+    nextFailure = new ConnectorError("invalid_input", "bad amount");
+    nextResult = undefined;
+    try {
+      const { status, json } = await post(
+        signed(
+          release({
+            businessTransactionId: "22222222-3333-4444-8555-666666666666",
+            ...releaseWindow(),
+          }),
+        ),
+      );
+
+      expect(status).toBe(200);
+      expect(json).toMatchObject({ success: false });
+    } finally {
+      nextFailure = undefined;
+    }
+  });
+
+  it("keeps the vendor's success when the result is too large to send", async () => {
+    nextFailure = undefined;
+    nextResult = {
+      success: true,
+      metadata: { status: 200, body: { data: "x".repeat(17 * 1024) } },
+    };
+    try {
+      const { status, json } = await post(
+        signed(
+          release({
+            businessTransactionId: "33333333-4444-4555-8666-777777777777",
+            ...releaseWindow(),
+          }),
+        ),
+      );
+
+      expect(status).toBe(200);
+      expect(json).toMatchObject({
+        success: true,
+        result: { error: "result is larger than 16 KB" },
+      });
+    } finally {
+      nextResult = undefined;
+    }
+  });
+});
