@@ -11,6 +11,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:core-e2e": "vitest run --config vitest.core.config.mjs",
     "start": "node dist/main.js",
     "migrate": "node dist/migrate.js",
     "mcp": "node dist/mcp-main.js",
