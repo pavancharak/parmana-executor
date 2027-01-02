@@ -4,34 +4,34 @@ The service has one route that does work, `POST /execute`. It also answers `GET 
 
 The route accepts two kinds of JSON body, and tells them apart by shape:
 
-| Body has | Kind | Authenticated by |
-| --- | --- | --- |
-| `release` and `signature` objects | A signed release from parmana-core, under ADR-0013 | The signature. No bearer token |
+| Body has                                                                   | Kind                                                  | Authenticated by                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `release` and `signature` objects                                          | A signed release from parmana-core, under ADR-0013    | The signature. No bearer token                                         |
 | `businessTransactionId`, `action`, `target`, `parameters`, `authorization` | A signed authorization, sent as the execution request | A bearer token in the `Authorization` header, then the signed envelope |
 
 A body of either kind is checked as described below. A body that is neither returns `400`.
 
 ## Limits
 
-| Limit | Value |
-| --- | --- |
-| Request body | 256 KB. A larger body returns `400` |
-| Result returned to parmana-core, for a release | 16 KB, as JSON |
-| Connector call | `PARMANA_CONNECTOR_TIMEOUT_MS`, default 10 s, applied by the generic connector |
-| Clock skew allowed on a release's expiry | 30 seconds |
+| Limit                                          | Value                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| Request body                                   | 256 KB. A larger body returns `400`                                            |
+| Result returned to parmana-core, for a release | 16 KB, as JSON                                                                 |
+| Connector call                                 | `PARMANA_CONNECTOR_TIMEOUT_MS`, default 10 s, applied by the generic connector |
+| Clock skew allowed on a release's expiry       | 30 seconds                                                                     |
 
 ## Signed release
 
 parmana-core POSTs `{ release, signature }`. Its fields and their rules:
 
-| Field | Rule |
-| --- | --- |
-| `release.version` | Must be `1` |
-| `release.businessTransactionId`, `release.capability`, `release.target`, `release.audience`, `release.expiresAt` | Non-empty strings |
-| `release.parameters` | An object |
-| `signature.algorithm` | Must be `ed25519` |
-| `signature.keyId` | Must be `default` |
-| `signature.value` | Base64 Ed25519 signature over the canonical serialization of `release`, from `@parmana/crypto` |
+| Field                                                                                                            | Rule                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `release.version`                                                                                                | Must be `1`                                                                                    |
+| `release.businessTransactionId`, `release.capability`, `release.target`, `release.audience`, `release.expiresAt` | Non-empty strings                                                                              |
+| `release.parameters`                                                                                             | An object                                                                                      |
+| `signature.algorithm`                                                                                            | Must be `ed25519`                                                                              |
+| `signature.keyId`                                                                                                | Must be `default`                                                                              |
+| `signature.value`                                                                                                | Base64 Ed25519 signature over the canonical serialization of `release`, from `@parmana/crypto` |
 
 The other fields (`connectorId`, `authorizationId`, `policy`, `approvedBy`, `issuedAt`, `conditions`) are covered by the signature but are not checked by this service.
 
@@ -52,12 +52,12 @@ The release's `capability` must be one the endpoint serves, the capabilities of 
   "businessTransactionId": "txn-...",
   "capability": "...",
   "success": true,
-  "result": { "status": 200, "body": { } },
+  "result": { "status": 200, "body": {} },
   "executedAt": "2026-10-29T15:00:01.000Z"
 }
 ```
 
-If the connector failed, `success` is `false` and `result` is `{"error":"connector failed: <code>"}`. The code is one of `unknown_capability`, `invalid_input`, `credential_invalid`, `upstream_error` or `timeout`. If the result is larger than 16 KB, `success` is `false` and `result` is `{"error":"result is larger than 16 KB"}`.
+If the connector failed before it reached the vendor (`unknown_capability`, `invalid_input` or `credential_invalid`), `success` is `false` and `result` is `{"error":"connector failed: <code>"}`. If the vendor may have acted but the answer was lost, malformed or late (`upstream_error` or `timeout`), the endpoint does not answer `success: false`. It answers `502` with `{"error":"EXECUTION_OUTCOME_UNKNOWN","businessTransactionId":"..."}`, and parmana-core records the outcome as unknown. If the vendor succeeded but the result is larger than 16 KB, `success` is still the vendor's answer and `result` is `{"error":"result is larger than 16 KB"}`.
 
 `403` when a check refused the release, with every reason:
 
@@ -97,32 +97,32 @@ The body has `businessTransactionId`, `action`, `target`, `parameters` (an objec
   "businessTransactionId": "...",
   "action": "...",
   "target": "...",
-  "parameters": { },
+  "parameters": {},
   "success": true,
   "executedAt": "2026-10-29T15:00:01.000Z",
-  "metadata": { "status": 200, "body": { } }
+  "metadata": { "status": 200, "body": {} }
 }
 ```
 
 When the connector fails, the status depends on the connector's error code, and the body is `{"error":"connector failed: <code>"}`:
 
-| Connector code | Status |
-| --- | --- |
-| `unknown_capability`, `invalid_input` | `422` |
-| `upstream_error`, `timeout` | `502` |
-| `credential_invalid`, anything else | `500` |
+| Connector code                        | Status |
+| ------------------------------------- | ------ |
+| `unknown_capability`, `invalid_input` | `422`  |
+| `upstream_error`, `timeout`           | `502`  |
+| `credential_invalid`, anything else   | `500`  |
 
 ## Status codes
 
-| Status | Meaning |
-| --- | --- |
-| `200` | The request was processed. For a release, the connector may still have failed (`success: false`) |
-| `400` | Not JSON, not an object, over 256 KB, missing a required field, or content that cannot be canonicalized |
-| `401` | Missing or wrong bearer token, or no `authorization` in an authorization request |
-| `403` | A release or authorization was refused. Nothing ran |
-| `404` | Any route or method other than `POST /execute` |
-| `422`, `502`, `500` | The connector failed, as in the table above |
-| `503` | A release arrived but no release audience is configured |
+| Status              | Meaning                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `200`               | The request was processed. For a release, the connector may still have failed (`success: false`)        |
+| `400`               | Not JSON, not an object, over 256 KB, missing a required field, or content that cannot be canonicalized |
+| `401`               | Missing or wrong bearer token, or no `authorization` in an authorization request                        |
+| `403`               | A release or authorization was refused. Nothing ran                                                     |
+| `404`               | Any route or method other than `POST /execute`                                                          |
+| `422`, `502`, `500` | The connector failed, as in the table above                                                             |
+| `503`               | A release arrived but no release audience is configured                                                 |
 
 ## Logs
 

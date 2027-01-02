@@ -205,7 +205,17 @@ export function createExecutionService(options: ExecutionServiceOptions) {
       });
     }
 
-    const answer = await runRelease(release);
+    let answer: Record<string, unknown>;
+    try {
+      answer = await runRelease(release);
+    } catch (err) {
+      if (!isAmbiguousFailure(err)) throw err;
+      // The endpoint may have acted. No answer is stored, so a repeat gets 409 and nothing runs again.
+      return send(res, 502, {
+        error: "EXECUTION_OUTCOME_UNKNOWN",
+        businessTransactionId: release.businessTransactionId,
+      });
+    }
     try {
       await releaseLedger.complete(release.businessTransactionId, answer);
     } catch {
@@ -243,6 +253,12 @@ export function createExecutionService(options: ExecutionServiceOptions) {
         body: response.metadata.body,
       };
     } catch (err) {
+      // D45: a failure after the request may have been sent does not say the action did not run.
+      // The answer is not sent as success false; parmana-core records success false as a known
+      // failure. The caller answers 502 EXECUTION_OUTCOME_UNKNOWN instead, which core records as unknown.
+      if (isAmbiguousFailure(err)) {
+        throw err;
+      }
       success = false;
       result = { error: connectorMessage(err) };
     }
@@ -252,7 +268,7 @@ export function createExecutionService(options: ExecutionServiceOptions) {
       Buffer.byteLength(JSON.stringify(result), "utf8") >
       EXTERNAL_RESULT_LIMIT_BYTES
     ) {
-      success = false;
+      // The action's success is unchanged. Only the result is withheld.
       result = { error: "result is larger than 16 KB" };
     }
 
@@ -506,6 +522,17 @@ function asExecutionRequest(
     parameters: parameters as Record<string, unknown>,
     authorization: authorization as SignedExecutionAuthorization,
   };
+}
+
+/**
+ * A connector failure where the request may have reached the vendor: the vendor was
+ * called, and the answer was lost, malformed or late. The action may have run.
+ */
+function isAmbiguousFailure(err: unknown): boolean {
+  return (
+    err instanceof ConnectorError &&
+    (err.code === "upstream_error" || err.code === "timeout")
+  );
 }
 
 function connectorStatus(err: unknown): number {
